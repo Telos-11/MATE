@@ -3,3 +3,6 @@
 *.bat text eol=crlf
 *.ico binary
 *.woff2 binary
+*.png binary
+library/** linguist-vendored
+licenses/** linguist-vendored
