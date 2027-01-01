@@ -1,11 +1,17 @@
 """Derive desktop verdicts from evidence. Never run code or change a saved review."""
 
-from . import browsercheck
+import asyncio
+import hashlib
+
+from . import artifact, browsercheck, isolated, sql_runner, workflow
+from .domain import BadOutput
 
 PASSED = "PASSED"
 FAILED = "FAILED"
 UNVERIFIED = "UNVERIFIED"
-SQL_REASON = "SQL isolation not yet available."
+SQL_REASON = (
+    "No isolated SQL result was recorded. Select Test in Docker to verify the schema."
+)
 
 # Decide coverage before looking at which checks returned evidence.
 _REQUIRED = {
@@ -44,6 +50,25 @@ def _browser(mode, evidence):
         if width not in widths:
             return UNVERIFIED, "Some screen sizes were not checked."
         required.append(f"Rendered without overflow at {width}px")
+    if mode == "custom":
+        required.extend(
+            [
+                "Started the generated server in an offline container",
+                "Started the generated backend with an empty collection",
+                "Saved two distinct records and confirmed both through the generated API",
+            ]
+        )
+        if not any(
+            isinstance(step, str)
+            and step.startswith(
+                "Restarted the server and verified all remaining fields and expected statuses in the page and API"
+            )
+            for step in steps
+        ):
+            return (
+                UNVERIFIED,
+                "The server restart and stored records were not verified.",
+            )
     if mode == "app":
         required.extend(
             [
@@ -66,7 +91,48 @@ def _browser(mode, evidence):
     return PASSED, None
 
 
-def assess(mode, browser, *, source=None, backend=None, matches_review=None):
+def fingerprints(files):
+    return {
+        name: hashlib.sha256(body.encode()).hexdigest() for name, body in files.items()
+    }
+
+
+def _sql(evidence):
+    if not isinstance(evidence, dict):
+        return UNVERIFIED, SQL_REASON
+    status = evidence.get("status")
+    count = evidence.get("tables")
+    if status == PASSED and type(count) is int and count > 0:
+        return PASSED, None
+    if status == FAILED:
+        return FAILED, evidence.get("reason") or "The isolated schema check failed."
+    return UNVERIFIED, evidence.get("reason") or SQL_REASON
+
+
+def _backend(checks, rejected, unavailable):
+    if rejected is not None:
+        return FAILED, rejected or "The backend failed validation."
+    if unavailable:
+        return UNVERIFIED, unavailable
+    required = (
+        "Rejected malformed JSON and non-object bodies without writing",
+        "Rejected writes from a foreign Host and a foreign Origin",
+        "Accepted a write with the matching local Origin",
+        "Preserved Unicode, quotes and brackets alongside earlier records through a second restart",
+    )
+    if (
+        isinstance(checks, list)
+        and all(key in checks for key in required)
+        and any(
+            isinstance(step, str) and step.startswith("Rejected non-text inputs")
+            for step in checks
+        )
+    ):
+        return PASSED, None
+    return UNVERIFIED, "Complete isolated backend checks were not recorded."
+
+
+def assess(mode, browser, *, source=None, backend=None, sql=None, matches_review=None):
     """A confirmed failure remains visible even if another check could not run."""
     results = {}
     if matches_review is False:
@@ -80,7 +146,9 @@ def assess(mode, browser, *, source=None, backend=None, matches_review=None):
     else:
         results["runtime"] = UNVERIFIED, "No automated execution test was recorded."
     if mode == "custom":
-        if not isinstance(browser, dict) or browser.get("isolated") is not True:
+        if (
+            not isinstance(browser, dict) or browser.get("isolated") is not True
+        ) and not (backend and backend[0] == FAILED):
             backend = (
                 UNVERIFIED,
                 (
@@ -92,8 +160,7 @@ def assess(mode, browser, *, source=None, backend=None, matches_review=None):
             UNVERIFIED,
             "No separate backend test result was recorded.",
         )
-        # A running server or an old in-process schema check cannot certify SQL.
-        results["sql"] = UNVERIFIED, SQL_REASON
+        results["sql"] = _sql(sql)
 
     required = _REQUIRED.get(mode, ("source", "runtime"))
     for name in required:
@@ -147,10 +214,23 @@ def _source(mode, checks):
     )
 
 
-def original(mode, browser, checks, matches_review=None):
+def original(mode, browser, checks, matches_review=None, public=None):
     """Use only structured fields shared by chat history and the exported report."""
+    public = public if matches_review is True and isinstance(public, dict) else {}
+    source = _source(mode, checks)
+    if public.get("source_issues"):
+        source = FAILED, "Source validation found problems."
     return assess(
-        mode, browser, source=_source(mode, checks), matches_review=matches_review
+        mode,
+        browser,
+        source=source,
+        matches_review=matches_review,
+        sql=public.get("sql"),
+        backend=_backend(
+            public.get("backend_checks"),
+            public.get("rejected"),
+            public.get("unavailable"),
+        ),
     )
 
 
@@ -163,6 +243,7 @@ def retest(
     backend_checks=None,
     rejected=None,
     unavailable=None,
+    sql=None,
 ):
     """Keep individual browser observations distinct from the overall result."""
     source = _source(mode, source_checks)
@@ -172,13 +253,8 @@ def retest(
     elif mode == "custom" and issues == []:
         source = PASSED, None
     if mode == "custom":
-        if rejected is not None:
-            backend = FAILED, rejected or "The backend failed validation."
-        elif unavailable:
-            backend = UNVERIFIED, unavailable
-        elif backend_checks:
-            backend = PASSED, None
-    verdict = assess(mode, browser, source=source, backend=backend)
+        backend = _backend(backend_checks, rejected, unavailable)
+    verdict = assess(mode, browser, source=source, backend=backend, sql=sql)
     result = {
         **browser,
         "browser": browser,
@@ -188,8 +264,42 @@ def retest(
     if mode == "custom" or issues:
         result["source_issues"] = list(issues or ())
     if mode == "custom":
+        result["sql"] = sql
         if rejected:
             result["source_issues"].append(rejected)
         result["backend_checks"] = backend_checks or []
         result["checks"] = [*result["backend_checks"], *browser.get("checks", [])]
     return result
+
+
+async def inspect_custom(files, probe, *, run_server=True):
+    """Test one snapshot from scratch. No prior result survives a changed byte."""
+    issues = await asyncio.to_thread(artifact.custom_retest_issues, files, probe)
+    sql = (
+        await sql_runner.evidence(files["schema.sql"])
+        if "schema.sql" in files
+        else None
+    )
+    isolated_test = bool(run_server and sql and sql["status"] == PASSED)
+    browser = await browsercheck.check_browser(
+        files, "custom", isolated_test=isolated_test, probe=probe
+    )
+    checks = rejected = unavailable = None
+    if not probe:
+        unavailable = "No supported backend test plan was recorded."
+    elif isolated_test and browser.get("isolated") is True:
+        try:
+            checks = await workflow.backend_check(
+                files, probe, strict_types=True, extended=True, same_origin=True
+            )
+        except BadOutput as exc:
+            rejected = str(exc)
+        except isolated.Unavailable:
+            unavailable = "The additional server tests were unavailable. Start Docker and check again."
+    return browser, {
+        "source_issues": issues,
+        "sql": sql,
+        "backend_checks": checks,
+        "rejected": rejected,
+        "unavailable": unavailable,
+    }

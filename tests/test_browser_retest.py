@@ -245,7 +245,7 @@ async def test_no_overlap_with_active_request_or_second_retest(service):
     check.assert_awaited_once()
 
 
-def save_custom(db, *, legacy=False, with_probe=True):
+def save_custom(db, *, legacy=False, with_probe=True, schema=None):
     plan = RequestPlan(
         id=uuid4(),
         mode="custom",
@@ -262,7 +262,7 @@ def save_custom(db, *, legacy=False, with_probe=True):
         "index.html": '<html><meta name="viewport" content="width=device-width"><style>body{margin:0}</style><body><input id="name"><script src="app.js"></script></body></html>',
         "server.py": "handler.send_header('Access-Control-Allow-Origin','*')",
         "app.js": "fetch('/api/list');",
-        "schema.sql": "CREATE TABLE IF NOT EXISTS t(id INTEGER);",
+        "schema.sql": schema or "CREATE TABLE IF NOT EXISTS t(id INTEGER);",
     }
     plan_data = {
         "collection": "/api/list",
@@ -310,6 +310,29 @@ def no_sql(monkeypatch):
     monkeypatch.setattr(source_checks, "check_schema", forbidden)
 
 
+async def test_bad_schema_on_second_start_blocks_server_and_fails_retest(
+    service, monkeypatch, no_sql
+):
+    client, engine, browser = service
+    rid = save_custom(engine.db, schema="CREATE TABLE t(id INTEGER);")
+    original = engine.db.conversation(rid)
+    backend = AsyncMock(side_effect=AssertionError("Server must be skipped"))
+    monkeypatch.setattr("mate.server.workflow.backend_check", backend)
+    browser.return_value = {
+        "status": "partial",
+        "issues": [],
+        "checks": [],
+        "widths": [],
+    }
+    result = (await client.post(f"/api/runs/{rid}/browser-test")).json()
+    assert result["status"] == result["verification"]["checks"]["sql"] == "FAILED"
+    assert "second startup" in result["sql"]["reason"]
+    assert result["verification"]["checks"]["backend"] == "UNVERIFIED"
+    assert browser.await_args.kwargs["isolated_test"] is False
+    backend.assert_not_called()
+    assert engine.db.conversation(rid) == original
+
+
 async def test_old_custom_browser_success_shows_new_source_warnings(
     service, monkeypatch, no_sql
 ):
@@ -340,7 +363,8 @@ async def test_old_custom_browser_success_shows_new_source_warnings(
     assert report["browser"]["status"] == "passed"
     assert report["checks"] == ["Rendered"]
     assert report["verification"]["checks"]["backend"] == "FAILED"
-    assert report["verification"]["checks"]["sql"] == "UNVERIFIED"
+    assert report["verification"]["checks"]["sql"] == "PASSED"
+    assert report["sql"]["tables"] == 1
     assert any("wildcard" in issue for issue in report["source_issues"])
     assert any("label" in issue for issue in report["source_issues"])
     assert db.conversation(rid) == before
@@ -349,7 +373,7 @@ async def test_old_custom_browser_success_shows_new_source_warnings(
 @pytest.mark.parametrize(
     "case", ["success", "no_docker", "no_probe", "unavailable", "rejected"]
 )
-async def test_custom_retest_skips_sql_and_preserves_original(
+async def test_custom_retest_isolates_sql_and_preserves_original(
     service, monkeypatch, no_sql, case
 ):
     client, engine, browser = service
@@ -365,6 +389,10 @@ async def test_custom_retest_skips_sql_and_preserves_original(
     browser.return_value = {
         "status": "passed",
         "checks": [
+            "Started the generated server in an offline container",
+            "Started the generated backend with an empty collection",
+            "Saved two distinct records and confirmed both through the generated API",
+            "Restarted the server and verified all remaining fields and expected statuses in the page and API",
             "Rendered without overflow at 1280px",
             "Rendered without overflow at 390px",
             "Rendered without overflow at 320px",
@@ -374,8 +402,19 @@ async def test_custom_retest_skips_sql_and_preserves_original(
         "widths": [1280, 390, 320],
         "isolated": True,
     }
-    backend = AsyncMock(return_value=["Validated records"])
+    backend = AsyncMock(
+        return_value=[
+            "Rejected non-text inputs without writing",
+            "Rejected malformed JSON and non-object bodies without writing",
+            "Rejected writes from a foreign Host and a foreign Origin",
+            "Accepted a write with the matching local Origin",
+            "Preserved Unicode, quotes and brackets alongside earlier records through a second restart",
+        ]
+    )
     if case == "no_docker":
+        monkeypatch.setattr(
+            isolated.Runner, "preflight", AsyncMock(side_effect=isolated.Unavailable())
+        )
         browser.return_value.update(
             status="partial", isolated=False, issues=["Docker Desktop unavailable."]
         )
@@ -393,15 +432,16 @@ async def test_custom_retest_skips_sql_and_preserves_original(
     assert (
         report["status"]
         == verdict["status"]
-        == ("FAILED" if case == "rejected" else "UNVERIFIED")
+        == {"rejected": "FAILED", "success": "PASSED"}.get(case, "UNVERIFIED")
     )
-    assert verdict["checks"]["sql"] == "UNVERIFIED"
-    assert "SQL isolation not yet available." in verdict["reasons"]
+    assert verdict["checks"]["sql"] == (
+        "UNVERIFIED" if case == "no_docker" else "PASSED"
+    )
     assert verdict["checks"]["source"] == "PASSED"
     if case == "success":
-        assert verdict["missing"] == ["sql"]
+        assert verdict["missing"] == []
         assert verdict["checks"]["backend"] == "PASSED"
-        assert report["checks"][0] == "Validated records"
+        assert report["checks"][0] == "Rejected non-text inputs without writing"
     elif case == "rejected":
         assert verdict["checks"]["backend"] == "FAILED"
         assert "Invalid record types" in verdict["reasons"]
@@ -411,7 +451,7 @@ async def test_custom_retest_skips_sql_and_preserves_original(
         backend.assert_not_awaited()
     else:
         backend.assert_awaited_once()
-    assert browser.await_args.kwargs["isolated_test"] is True
+    assert browser.await_args.kwargs["isolated_test"] is (case != "no_docker")
     assert (await client.get(f"/api/runs/{rid}/report")).json() == original
     assert db.conversation(rid) == before
 
@@ -435,7 +475,9 @@ async def test_actual_browser_without_docker_cannot_certify_sql(
     assert report["browser"]["status"] == "partial"
     assert report["status"] == "UNVERIFIED"
     assert report["verification"]["missing"] == ["browser", "backend", "sql"]
-    assert "SQL isolation not yet available." in report["verification"]["reasons"]
+    assert any(
+        "SQL was not tested" in reason for reason in report["verification"]["reasons"]
+    )
 
 
 async def test_real_website_evidence_matches_history_and_report(service):

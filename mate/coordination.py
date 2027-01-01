@@ -15,9 +15,12 @@ from . import (
     browsercheck,
     custom,
     manager,
+    repair,
     skills,
     source_checks,
+    sql_runner,
     studio,
+    verification,
     workflow,
 )
 from .domain import BadOutput, Problem, Quota, check_batch, object_reply, validate_files
@@ -603,7 +606,8 @@ async def coordinate(
                 or not output[name].strip()
             ):
                 raise BadOutput("Return a complete string for the one assigned file.")
-            await asyncio.to_thread(artifact.check, output, "code", tools)
+            # Check paths now. Check syntax together once every owner has replied.
+            validate_files(output)
             return output
 
         return await ask(
@@ -641,7 +645,7 @@ async def coordinate(
                     f"Specialist {task.slot} must return exactly its assigned deliverables."
                 )
             if mode == "code" and prepare:
-                await asyncio.to_thread(artifact.check, output, "code", tools)
+                validate_files(output)
             return output
 
         result = await ask(
@@ -666,6 +670,7 @@ async def coordinate(
             tested=tested,
             validate=plan.backups or plan.isolated_test,
             managed=managed,
+            batch_repair=bool(prepare and repair.eligible(plan)),
         )
         if bespoke
         else await asyncio.gather(*(worker(t) for t in tasks), return_exceptions=True)
@@ -689,18 +694,59 @@ async def coordinate(
             files = studio.render(parts)
         else:
             files = {**base, **parts} if mode in {"code", "custom"} else _page(parts)
-        checks = await asyncio.to_thread(artifact.check, files, mode, tools)
+        if mode == "code" and prepare:
+            issues = await asyncio.to_thread(repair.python_issues, files)
+            if issues:
+                raise repair.Candidate(
+                    files,
+                    repair.review_for(
+                        files, ["File paths and size"], None, {"source_issues": issues}
+                    ),
+                )
+        try:
+            checks = await asyncio.to_thread(artifact.check, files, mode, tools)
+        except BadOutput as exc:
+            if mode not in ("build", "app") or not prepare:
+                raise
+            validate_files(files)
+            raise repair.Candidate(
+                files,
+                repair.review_for(
+                    files, [], None, {"source_issues": ["index.html · " + str(exc)]}
+                ),
+            ) from None
         if bespoke:
-            checks.extend(await asyncio.to_thread(source_checks.check, files))
+            checks.extend(await asyncio.to_thread(source_checks.check_static, files))
+            sql = tested["sql"]
+            if sql["status"] == "PASSED":
+                checks.append(sql_runner.description(sql["tables"]))
+            else:
+                warnings.append(sql["reason"])
             browser = tested.get("browser") or (
                 await browsercheck.check_browser(
-                    files, mode, isolated_test=True, probe=probe
+                    files, mode, isolated_test=sql["status"] == "PASSED", probe=probe
                 )
                 if plan.isolated_test
                 else await browsercheck.check_browser(files, mode)
             )
+            public = {
+                "sql": sql,
+                "backend_checks": tested.get("backend"),
+                "rejected": tested.get("rejected"),
+            }
+            if report_data is not None:
+                report_data["public_checks"] = public
+            draft_review = repair.review_for(files, checks, browser, public, probe)
+            if (
+                prepare
+                and repair.eligible(plan)
+                and repair.public_failures(mode, files, draft_review)
+            ):
+                raise repair.Candidate(files, draft_review)
             if getattr(plan, "protect_credits", False) and (
-                browser.get("status") != "passed" or not browser.get("isolated")
+                sql["status"] != "PASSED"
+                or browser.get("status") != "passed"
+                or not browser.get("isolated")
             ):
                 raise Quota(
                     "Testing did not pass. Codex scoring is on hold. "
@@ -980,11 +1026,7 @@ async def coordinate(
             interfaces=interfaces,
             probe=probe.model_dump() if probe else None,
             advisor_excerpts=coverage,
-            file_digests={
-                k: hashlib.sha256(v.encode()).hexdigest() for k, v in files.items()
-            }
-            if bespoke
-            else {},
+            file_digests=verification.fingerprints(files),
             limited=limited,
             tasks=[t.model_dump() for t in tasks],
             **review.model_dump(),

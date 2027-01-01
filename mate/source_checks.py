@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import re
-import sqlite3
-import time
-from contextlib import closing
 from html.parser import HTMLParser
 
 from tree_sitter import Parser
 
+from . import sql_runner
 from .domain import BadOutput, Correctable
 from .record_views import JAVASCRIPT
 
@@ -394,120 +393,9 @@ def check_backend(source, required_methods=(), *, require_origin=False):
         )
 
 
-# This is deliberately a schema loader, not a general SQL runner. SQLite writes
-# sqlite_master and reindexes as part of ordinary CREATE TABLE and CREATE INDEX.
-_DDL = {
-    sqlite3.SQLITE_CREATE_TABLE,
-    sqlite3.SQLITE_CREATE_INDEX,
-    sqlite3.SQLITE_REINDEX,
-    sqlite3.SQLITE_READ,
-    sqlite3.SQLITE_TRANSACTION,
-}
-_FUNCTIONS = {
-    "abs",
-    "coalesce",
-    "current_date",
-    "current_time",
-    "current_timestamp",
-    "date",
-    "datetime",
-    "ifnull",
-    "instr",
-    "json_valid",
-    "length",
-    "lower",
-    "ltrim",
-    "max",
-    "min",
-    "nullif",
-    "round",
-    "rtrim",
-    "strftime",
-    "substr",
-    "time",
-    "trim",
-    "typeof",
-    "unixepoch",
-    "upper",
-}
-
-
-def _authorize(action, arg1, arg2, database, _trigger):
-    if database not in (None, "main"):
-        return sqlite3.SQLITE_DENY
-    allowed = (
-        action in _DDL
-        or (
-            action in (sqlite3.SQLITE_INSERT, sqlite3.SQLITE_UPDATE)
-            and arg1 == "sqlite_master"
-        )
-        or (
-            action == sqlite3.SQLITE_PRAGMA
-            and arg1.lower() == "foreign_keys"
-            and (arg2 or "").lower() in {"1", "on", "true", "yes"}
-        )
-        or (action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() in _FUNCTIONS)
-    )
-    return sqlite3.SQLITE_OK if allowed else sqlite3.SQLITE_DENY
-
-
 def check_schema(source):
-    deadline = time.monotonic() + 1.0
-    ticks = 0
-
-    def interrupted():
-        nonlocal ticks
-        ticks += 1
-        return ticks > 5000 or time.monotonic() >= deadline
-
-    try:
-        with closing(sqlite3.connect(":memory:")) as db:
-            db.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
-            db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 512_000)
-            db.setlimit(sqlite3.SQLITE_LIMIT_VDBE_OP, 20_000)
-            db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 128)
-            db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 64)
-            db.executescript(
-                "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;"
-                "PRAGMA foreign_keys=ON; PRAGMA max_page_count=1024;"
-            )
-            db.set_progress_handler(interrupted, 100)
-            db.set_authorizer(_authorize)
-            db.executescript(source)
-            if db.in_transaction:
-                raise BadOutput("Finish the transaction in schema.sql with COMMIT.")
-            # Startup loads the schema on the existing database. Reapply it under
-            # the same restrictions and shared execution budget, without a reset.
-            try:
-                db.executescript(source)
-            except sqlite3.Error:
-                raise BadOutput(
-                    "schema.sql failed on the second startup. Use IF NOT EXISTS for every table and index."
-                ) from None
-            db.set_authorizer(None)
-            count = db.execute(
-                "SELECT count(*) FROM sqlite_schema WHERE type='table' "
-                "AND name NOT GLOB 'sqlite_*'"
-            ).fetchone()[0]
-            if interrupted():
-                raise BadOutput("schema.sql exceeded the schema check time limit.")
-            if not count:
-                raise BadOutput(
-                    "schema.sql must create at least one application table."
-                )
-            return count
-    except sqlite3.OperationalError as exc:
-        if "check" in str(exc).lower() and "syntax" in str(exc).lower():
-            raise Correctable(
-                "SQLite rejected a CHECK constraint. Put each CHECK inside the table definition next to its column, before the closing parenthesis."
-            ) from None
-        raise BadOutput(
-            "schema.sql failed the in-memory SQLite check. Define only tables and indexes without inserting data."
-        ) from None
-    except (sqlite3.Error, MemoryError, ValueError):
-        raise BadOutput(
-            "schema.sql failed the in-memory SQLite check. Define only tables and indexes without inserting data."
-        ) from None
+    """Synchronous entry point for offline source-inspection tools."""
+    return asyncio.run(sql_runner.check(source))
 
 
 def recheck(files, probe):
@@ -528,18 +416,22 @@ def recheck(files, probe):
     return warnings
 
 
-def check(files: dict[str, str]) -> list[str]:
+def check_static(files: dict[str, str]) -> list[str]:
     """Run after artifact.check has validated paths, total size and Python syntax."""
     if set(files) != _FILES:
         raise BadOutput("Return exactly server.py, schema.sql, index.html and app.js.")
     check_backend(files["server.py"])
     check_html(files["index.html"])
     check_script(files["app.js"])
-    count = check_schema(files["schema.sql"])
     return [
         "SQLite schema loader and loopback HTTP server structure",
         "Browser fetch call in app.js",
         "Viewport, inline CSS and app.js link",
         "JavaScript syntax",
-        f"SQLite schema applied twice to the same in-memory database ({count} {'table' if count == 1 else 'tables'})",
     ]
+
+
+def check(files: dict[str, str]) -> list[str]:
+    checks = check_static(files)
+    checks.append(sql_runner.description(check_schema(files["schema.sql"])))
+    return checks

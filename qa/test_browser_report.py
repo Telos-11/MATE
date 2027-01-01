@@ -119,6 +119,8 @@ def test_earlier_codex_scorecard_does_not_claim_a_browser_pass(mate):
 def preview(page, rid, mode):
     prefix = f"**/api/runs/{rid}"
     data = {"mode": mode, "files": {"index.html": "<main>Club project</main>"}}
+    if mode == "custom":
+        data["files"]["schema.sql"] = "CREATE TABLE IF NOT EXISTS club(id INTEGER)"
     page.route(f"{prefix}/files", lambda route: route.fulfill(json=data))
     page.route(
         f"{prefix}/preview",
@@ -129,6 +131,80 @@ def preview(page, rid, mode):
     page.click(f'[data-view="{rid}"]')
     expect(page.locator("#file")).to_be_visible()
     return f"{prefix}/browser-test"
+
+
+@pytest.mark.parametrize("decision", ["approve", "decline", "spent", "unavailable"])
+def test_repair_preview_and_explicit_keyboard_decision(mate, decision):
+    chat = str(uuid4())
+    row = turn(chat, 1, "code")
+    row["request"]["members"] = [
+        {"provider": "codex", "model": "director", "effort": "low"},
+        {"provider": "ollama", "model": "test"},
+    ]
+    prompt = "Check a.py\n<script>window.untrusted=true</script>"
+    row.update(
+        state="paused",
+        error="Review the proposal.",
+        files=[],
+        answer="",
+        batch_repair={
+            "digest": "b" * 64,
+            "spent": decision == "spent",
+            "model": "director",
+            "effort": "low",
+            "paths": ["a.py"],
+            "prompt": prompt,
+        },
+    )
+    mate.history[chat] = {**row, "title": "Broken project"}
+    page = mate.open()
+    page.route(f"**/api/chats/{chat}", lambda route: route.fulfill(json=[row]))
+    endpoint = f"**/api/runs/{row['id']}/repair"
+    requests = []
+
+    def respond(route):
+        requests.append(route.request.post_data_json)
+        if decision == "unavailable" and len(requests) == 1:
+            route.fulfill(
+                status=409,
+                json={
+                    "error": "Codex cannot verify <b>director</b>. No request reserved."
+                },
+            )
+            return
+        route.fulfill(json={"ok": True})
+
+    page.route(endpoint, respond)
+    page.click(f'#recent [data-chat="{chat}"]')
+    card = page.get_by_role("region", name="Repair approval")
+    expect(card).to_be_visible()
+    if decision == "spent":
+        expect(card).to_contain_text("already reserved")
+        expect(card.locator("[data-repair], pre")).to_have_count(0)
+    else:
+        expect(card).to_contain_text("1 of 2 remaining requests")
+        expect(card).to_contain_text("low effort")
+        expect(card).to_contain_text("Files shared · a.py")
+        card.locator("summary").press("Enter")
+        expect(card.locator("pre")).to_have_text(prompt)
+        expect(card.locator("script")).to_have_count(0)
+    assert not requests and not mate.runs
+    if decision == "unavailable":
+        with page.expect_response(endpoint):
+            card.locator("[data-repair]").press("Enter")
+        expect(card.get_by_role("alert")).to_have_text(
+            "Codex cannot verify <b>director</b>. No request reserved."
+        )
+        expect(card.locator('[role="alert"] b')).to_have_count(0)
+        expect(card.locator("[data-repair]")).to_be_enabled()
+        expect(card.locator("[data-keep]")).to_be_enabled()
+        assert requests == [{"digest": "b" * 64, "approve": True}]
+        requests.clear()
+    with page.expect_response(endpoint):
+        card.locator("[data-repair]" if decision == "approve" else "[data-keep]").press(
+            "Enter"
+        )
+    assert requests == [{"digest": "b" * 64, "approve": decision == "approve"}]
 
 
 @pytest.mark.parametrize("mode", ["app", "build"])
@@ -195,7 +271,7 @@ def test_code_project_viewer_never_offers_an_unsupported_retest(mate):
 
 @pytest.mark.parametrize("rejected", [False, True])
 def test_sql_retest_never_shows_a_green_browser_headline(mate, rejected):
-    reason = "SQL isolation not yet available."
+    reason = "SQL was not tested."
     saved = {
         "status": "UNVERIFIED",
         "checks": {"browser": "PASSED", "sql": "UNVERIFIED"},
@@ -206,7 +282,7 @@ def test_sql_retest_never_shows_a_green_browser_headline(mate, rejected):
     original = page.locator(".answer .verification")
     expect(original).to_contain_text("Original build · UNVERIFIED")
     expect(original).to_contain_text(reason)
-    expect(original).to_contain_text("Verifying the SQL schema requires a MATE update")
+    expect(original).to_contain_text("Start Docker Desktop in Linux container mode")
     expect(page.locator(".answer .browser-report.passed")).to_have_count(0)
     error = "Invalid <strong>record</strong> types."
     state = "FAILED" if rejected else "UNVERIFIED"
@@ -228,7 +304,7 @@ def test_sql_retest_never_shows_a_green_browser_headline(mate, rejected):
     expect(panel.locator(".verification")).to_contain_text("Retest · " + state)
     expect(panel).to_contain_text("SQL · UNVERIFIED")
     expect(panel.get_by_text(reason, exact=True)).to_be_visible()
-    expect(panel).to_contain_text("Docker can test the server.")
+    expect(panel).to_contain_text("select Test in Docker")
     expect(panel.get_by_text(CHECK, exact=True)).to_be_visible()
     expect(panel.locator(".passed, li strong")).to_have_count(0)
     if rejected:

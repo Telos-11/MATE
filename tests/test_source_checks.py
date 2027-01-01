@@ -1,8 +1,12 @@
 """Validate generated custom source before a user chooses whether to run it."""
 
+import asyncio
+import json
+import subprocess
+
 import pytest
 
-from mate import source_checks
+from mate import isolated, source_checks, sql_runner
 from mate.domain import BadOutput
 
 
@@ -259,16 +263,121 @@ def test_sql_cannot_write_other_databases(files, operation, tmp_path, monkeypatc
 
 
 def test_schema_time_budget(files, monkeypatch):
-    class Clock:
-        readings = iter((10.0, 12.0))
-
-        @classmethod
-        def monotonic(cls):
-            return next(cls.readings, 12.0)
-
-    monkeypatch.setattr(source_checks, "time", Clock)
-    with pytest.raises(BadOutput, match="schema.sql"):
+    # Shorten only the clock budget in the guest. The host never parses SQL.
+    monkeypatch.setattr(
+        sql_runner._Schema,
+        "driver",
+        sql_runner._DRIVER.replace("time.monotonic() + 1.0", "time.monotonic() - 1.0"),
+    )
+    with pytest.raises(BadOutput, match="schema.sql.*time limit"):
         source_checks.check(files)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "failure", [isolated.Unavailable, TimeoutError, isolated.InvalidBackend]
+)
+async def test_missing_sql_runner_cannot_fall_back_to_desktop(monkeypatch, failure):
+    import sqlite3
+
+    async def unavailable(self):
+        raise failure()
+
+    monkeypatch.setattr(isolated.Runner, "preflight", unavailable)
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: pytest.fail("Host SQLite"))
+    result = await sql_runner.evidence("CREATE TABLE x(id);")
+    assert result["status"] == "UNVERIFIED" and "Docker" in result["reason"]
+
+
+@pytest.mark.asyncio
+async def test_real_guest_checks_sql_without_desktop_sqlite(monkeypatch):
+    import sqlite3
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: pytest.fail("Host SQLite"))
+    result = await sql_runner.evidence("CREATE TABLE IF NOT EXISTS sample(id INTEGER);")
+    assert result == {"status": "PASSED", "tables": 1}
+
+
+@pytest.mark.asyncio
+async def test_live_schema_process_is_offline_nonroot_and_removed():
+    """Inspect the production guest while its real SQL driver waits for a request."""
+    # Read the actual driver's credentials, not just the configured Docker user.
+    # UDP connect performs a route lookup without transmitting any payload.
+    probe = """
+import errno, json, os, socket
+from pathlib import Path
+drivers = []
+for proc in Path('/proc').glob('[0-9]*'):
+    if int(proc.name) == os.getpid() or not (proc/'comm').read_text().startswith('python'):
+        continue
+    if b'check_schema(source)' not in (proc/'cmdline').read_bytes():
+        continue
+    status = dict(line.split(':',1) for line in (proc/'status').read_text().splitlines())
+    drivers.append([int(status[key].split()[1]) for key in ('Uid','Gid')])
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+    route = sock.connect_ex(('192.0.2.1', 9))
+print(json.dumps({'ids':drivers, 'interfaces':[name for _,name in socket.if_nameindex()],
+                  'route':errno.errorcode.get(route, str(route))}))
+"""
+    async with sql_runner._Schema(
+        "CREATE TABLE IF NOT EXISTS item(id INTEGER);"
+    ) as guest:
+
+        async def docker(*args):
+            result = await asyncio.to_thread(
+                subprocess.run,
+                [*guest.cli, *args],
+                check=True,
+                capture_output=True,
+                timeout=12,
+                creationflags=isolated.HIDDEN,
+            )
+            return result.stdout.decode().strip()
+
+        (container,) = json.loads(await docker("inspect", guest.name))
+        cid = container["Id"]
+        host = container["HostConfig"]
+        assert container["State"]["Running"]
+        assert container["Config"]["Image"] == isolated.IMAGE
+        assert host["NetworkMode"] == "none" and host["AutoRemove"]
+        assert host["ReadonlyRootfs"] and host["CapDrop"] == ["ALL"]
+        assert 0 < host["Memory"] <= 160 * 1024**2
+        assert 0 < host["PidsLimit"] <= 24
+        assert 0 < host["NanoCpus"] <= 10**9
+        observed = json.loads(
+            await docker("exec", cid, "/usr/local/bin/python", "-I", "-B", "-c", probe)
+        )
+        assert observed == {
+            "ids": [[65534, 65534]],
+            "interfaces": ["lo"],
+            "route": "ENETUNREACH",
+        }
+        status, mime, payload = await guest.request("POST", "/validate")
+        assert (status, mime, json.loads(payload)) == (
+            200,
+            "application/json",
+            {"tables": 1},
+        )
+    # A failed Docker command is a test failure. Check stopped containers too.
+    assert not await docker(
+        "ps", "--all", "--no-trunc", "--filter", "id=" + cid, "--format", "{{.ID}}"
+    )
+    print(
+        json.dumps(
+            {
+                "container": cid,
+                "image": isolated.IMAGE,
+                **observed,
+                "network": host["NetworkMode"],
+                "memory": host["Memory"],
+                "nano_cpus": host["NanoCpus"],
+                "pids": host["PidsLimit"],
+                "read_only": host["ReadonlyRootfs"],
+                "schema": json.loads(payload),
+                "removed": True,
+            }
+        )
+    )
 
 
 def test_sqlite_errors_do_not_replay_generated_content(files):

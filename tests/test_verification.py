@@ -90,15 +90,16 @@ def test_failed_browser_step_and_unrun_sql_are_both_visible():
     assert result["status"] == "FAILED"
     assert result["checks"]["browser"] == "FAILED"
     assert result["checks"]["sql"] == "UNVERIFIED"
-    assert "SQL isolation not yet available." in result["reasons"]
+    assert verification.SQL_REASON in result["reasons"]
 
 
 def test_absent_source_and_empty_backend_results_never_count_as_passes():
     browser = {**rendered(), "isolated": True}
     result = verification.retest("custom", browser, backend_checks=[])
     assert result["status"] == "UNVERIFIED"
-    assert result["verification"]["missing"] == ["source", "backend", "sql"]
-    assert "SQL isolation not yet available." in result["verification"]["reasons"]
+    # Rendering alone gives no evidence of records surviving a server restart.
+    assert result["verification"]["missing"] == ["source", "browser", "backend", "sql"]
+    assert verification.SQL_REASON in result["verification"]["reasons"]
 
 
 def test_studio_record_flow_needs_a_verified_restart():

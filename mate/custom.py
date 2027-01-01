@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import re
+from functools import partial
 
-from . import browsercheck, manager, source_checks, workflow
+from . import browsercheck, manager, source_checks, sql_runner, workflow
 from .domain import BadOutput, Correctable, Quota, check_batch, object_reply
 from .isolated import Unavailable
 from .providers import LOCAL
@@ -153,6 +154,7 @@ async def build(
     tested=None,
     validate=False,
     managed=False,
+    batch_repair=False,
 ):
     """Generate independent inputs first, then pass each consumer its real dependency."""
     if [t.owns for t in tasks] != [[name] for name in FILES]:
@@ -276,27 +278,37 @@ No threads or socketserver. Keep it simple and complete. Follow the API contract
                 "additionalProperties": False,
             }
 
-        async def verify(raw):
+        async def verify(raw, *, collect=False):
             result = await parse(raw, slot, name, info)
-            if probe and slot == 1:
+            if probe and slot == 1 and tested["sql"]["status"] == "PASSED":
                 try:
                     tested["backend"] = await workflow.backend_check(
                         {**files, **result},
                         probe,
-                        strict_types=managed,
-                        extended=managed,
-                        same_origin=managed,
+                        strict_types=True,
+                        extended=True,
+                        same_origin=True,
                     )
+                except BadOutput as exc:
+                    if not collect:
+                        raise
+                    # Keep a structurally valid last draft for the combined decision.
+                    # Do not turn a rejected API into a successful backend check.
+                    tested["rejected"] = str(exc)
                 except Unavailable:
                     tested["pending_backend"] = True
             if probe and slot == 3:
                 report = await browsercheck.check_browser(
-                    {**files, **result}, "custom", isolated_test=True, probe=probe
+                    {**files, **result},
+                    "custom",
+                    isolated_test=tested["sql"]["status"] == "PASSED",
+                    probe=probe,
                 )
                 if (
                     report["status"] == "failed"
                     and report.get("isolated")
                     and not browsercheck.infrastructure_failure(report)
+                    and not collect
                     and any("did not complete" in x for x in report["issues"])
                 ):
                     error = (
@@ -314,8 +326,20 @@ No threads or socketserver. Keep it simple and complete. Follow the API contract
 
         if validate:
             accepted = await ask(
-                slot, name, instructions, info, structured=structured, validate=verify
+                slot,
+                name,
+                instructions,
+                info,
+                structured=structured,
+                validate=verify,
+                **(
+                    {"validate_final": partial(verify, collect=True)}
+                    if batch_repair and probe and slot in (1, 3)
+                    else {}
+                ),
             )
+            if managed and tested.get("sql", {}).get("status") == "UNVERIFIED":
+                raise Quota("UNVERIFIED. " + sql_runner.UNAVAILABLE)
             if tested.get("pending_backend"):
                 raise Quota(
                     "The local test service is unavailable. Server draft saved for validation. Start Docker and continue without regenerating it."
@@ -336,7 +360,16 @@ No threads or socketserver. Keep it simple and complete. Follow the API contract
                 raise BadOutput(
                     "Expected one SQLite schema file of at most 4096 characters."
                 )
-            await asyncio.to_thread(source_checks.check_schema, value[name])
+            try:
+                tested["sql"] = {
+                    "status": "PASSED",
+                    "tables": await sql_runner.check(value[name]),
+                }
+            except Unavailable:
+                tested["sql"] = {
+                    "status": "UNVERIFIED",
+                    "reason": sql_runner.UNAVAILABLE,
+                }
             return value
         result = source(raw, name)
         if slot == 2:

@@ -620,3 +620,209 @@ async def test_bounded_local_correction_before_backup(
     assert "SQLite rejected a CHECK constraint" in calls[1][1]
     assert row["review"]["actors"]["4"] == owner
     assert sum(m == "lead" for m, _ in engine.hub.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_missing_sql_runner_never_creates_repair_or_sql_pass(engine, monkeypatch):
+    from mate import isolated, verification
+
+    async def missing(self):
+        raise isolated.Unavailable()
+
+    monkeypatch.setattr(isolated.Runner, "preflight", missing)
+    row = await submit(engine, request(4, limit=8))
+    assert row["state"] == "done" and "batch_repair" not in row
+    report = engine.db.build_report(row["id"])
+    verdict = verification.original(
+        "custom",
+        report["runtime"],
+        report["source_checks"],
+        report["matches_review"],
+        report["public_checks"],
+    )
+    assert verdict["status"] == verdict["checks"]["sql"] == "UNVERIFIED"
+    assert any("Docker Desktop" in reason for reason in verdict["reasons"])
+    assert not any("applied twice" in label for label in report["source_checks"])
+
+
+@pytest.mark.asyncio
+async def test_one_combined_decision_for_backend_and_layout_failures(
+    engine, monkeypatch
+):
+    from mate import verification
+    from mate.domain import BadOutput
+
+    engine.hub.probe = {
+        "collection": "/api/people",
+        "create": "/api/add",
+        "form": "new-entry",
+        "fields": ["name"],
+        "rows": "rows",
+    }
+    engine.hub.interfaces["static_ids"].extend(["name", "rows"])
+    engine.hub.files["index.html"] = engine.hub.files["index.html"].replace(
+        "</form>",
+        '<label for="name">Name</label><input id="name"></form><ul id="rows"></ul>',
+    )
+
+    async def backend(*args, **kwargs):
+        raise BadOutput("Rejected a valid record.")
+
+    async def browser(*args, **kwargs):
+        return {
+            "status": "failed",
+            "isolated": True,
+            "issues": ["Horizontal overflow at 320px."],
+            "checks": [],
+            "widths": [320],
+        }
+
+    monkeypatch.setattr("mate.workflow.backend_check", backend)
+    monkeypatch.setattr("mate.browsercheck.check_browser", browser)
+    row = await submit(engine, request(4, isolated_test=True))
+    assert row["state"] == "paused", row.get("error")
+    offer = row["batch_repair"]
+    assert offer["paths"] == ["index.html", "server.py"]
+    assert (
+        "Rejected a valid record." in offer["prompt"]
+        and "overflow at 320px" in offer["prompt"]
+    )
+    await engine.decide_repair(row["id"], offer["digest"], False)
+    report = engine.db.build_report(row["id"])
+    verdict = verification.original(
+        "custom",
+        report["runtime"],
+        report["source_checks"],
+        report["matches_review"],
+        report["public_checks"],
+    )
+    assert (
+        verdict["status"]
+        == verdict["checks"]["backend"]
+        == verdict["checks"]["browser"]
+        == "FAILED"
+    )
+    assert report["usage"]["online"] == 1
+    assert engine.db.artifact(row["id"])[1] == engine.hub.files
+
+
+@pytest.mark.asyncio
+async def test_full_custom_repair_rechecks_saved_bytes_in_docker_and_chromium(tmp_path):
+    """Synthetic model boundary. Both sets of SQL, HTTP and browser tests are real."""
+    from mate import isolated, verification
+
+    try:
+        await isolated.Runner().preflight()
+    except isolated.Unavailable:
+        pytest.skip("Pinned Docker image unavailable")
+
+    class FixtureTeam(Team):
+        def __init__(self, root):
+            super().__init__(root)
+            self.repairs = []
+
+        async def check_repair_model(self, member):
+            assert member.provider == "codex" and member.model == "lead"
+
+        async def call(self, member, prompt, **kw):
+            if prompt.startswith("Make the smallest edits"):
+                self.repairs.append(prompt)
+                assert member.provider == "codex"
+                return json.dumps(
+                    {
+                        "edits": [
+                            {
+                                "path": "index.html",
+                                "old": "width:500px",
+                                "new": "max-width:500px",
+                            }
+                        ]
+                    }
+                )
+            return await super().call(member, prompt, **kw)
+
+    team = FixtureTeam(tmp_path)
+    team.probe = {
+        "collection": "/api/people",
+        "create": "/api/add",
+        "form": "new-entry",
+        "fields": ["name"],
+        "rows": "rows",
+    }
+    team.interfaces.update(
+        http="GET /api/people, POST /api/add", static_ids=["new-entry", "name", "rows"]
+    )
+    team.files[
+        "index.html"
+    ] = """<html><head><meta name="viewport" content="width=device-width">
+<style>body{margin:0;width:500px}li{overflow-wrap:anywhere}</style></head>
+<body><form id="new-entry"><label for="name">Name</label><input id="name"><button>Save</button>
+</form><ul id="rows"></ul><script src="app.js"></script></body></html>"""
+    team.files["app.js"] = """async function load(){
+const people=await (await fetch('/api/people')).json();
+document.querySelector('#rows').replaceChildren(...people.map(p=>{
+const row=document.createElement('li');row.textContent=p.name;return row;}))}
+document.querySelector('form').onsubmit=async event=>{
+event.preventDefault();await fetch('/api/add',{method:'POST',body:JSON.stringify({
+name:document.querySelector('#name').value})});await load()};load();"""
+    team.files["server.py"] = """import json,sqlite3
+from http.server import HTTPServer,BaseHTTPRequestHandler
+from pathlib import Path
+db=sqlite3.connect('people.db')
+db.executescript(Path('schema.sql').read_text())
+class Handler(BaseHTTPRequestHandler):
+    def send(self,data,status=200,kind='application/json'):
+        self.send_response(status)
+        self.send_header('Content-Type',kind)
+        self.end_headers()
+        self.wfile.write(data if isinstance(data,bytes) else json.dumps(data).encode())
+    def do_GET(self):
+        if self.path=='/':return self.send(Path('index.html').read_bytes(),200,'text/html')
+        if self.path=='/app.js':return self.send(Path('app.js').read_bytes(),200,'text/javascript')
+        self.send([dict(id=i,name=n) for i,n in db.execute('SELECT id,name FROM people ORDER BY id')])
+    def do_POST(self):
+        if self.headers.get('Host')!='127.0.0.1:8765' or self.headers.get('Origin','http://127.0.0.1:8765')!='http://127.0.0.1:8765':
+            return self.send({},403)
+        try:
+            name=json.loads(self.rfile.read(int(self.headers['Content-Length'])))['name']
+            if not isinstance(name,str):raise ValueError()
+        except (ValueError,KeyError,TypeError):return self.send({},400)
+        db.execute('INSERT INTO people(name) VALUES(?)',(name,))
+        db.commit()
+        self.send({})
+HTTPServer(('127.0.0.1',8765),Handler).serve_forever()"""
+    engine = Engine(Store(tmp_path / "test.db"), team)
+    plan = request(4, isolated_test=True, protect_credits=True)
+    row = await submit(engine, plan)
+    assert row["state"] == "paused" and "batch_repair" in row, row.get("error")
+    offer = row["batch_repair"]
+    assert offer["paths"] == ["index.html"]
+    assert "390px" in offer["prompt"] and "320px" in offer["prompt"]
+    assert not team.repairs and row["used"] == 5
+    await engine.decide_repair(row["id"], offer["digest"], True)
+    await engine.tasks[row["id"]]
+    assert team.repairs == [offer["prompt"]]
+    report = engine.db.build_report(row["id"])
+    assert report["matches_review"] and report["usage"]["online"] == 2
+    assert report["files"] == verification.fingerprints(
+        team.files
+        | {
+            "index.html": team.files["index.html"].replace(
+                "width:500px", "max-width:500px"
+            )
+        }
+    )
+    verdict = verification.original(
+        "custom",
+        report["runtime"],
+        report["source_checks"],
+        report["matches_review"],
+        report["public_checks"],
+    )
+    assert verdict["status"] == "PASSED", (verdict, report["runtime"])
+    assert verdict["checks"] == dict.fromkeys(
+        ("browser", "sql", "backend", "source"), "PASSED"
+    )
+    assert (
+        sum(m == "lead" for m, _ in engine.hub.calls) == 1
+    )  # plan only, repair tracked separately

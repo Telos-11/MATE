@@ -210,7 +210,7 @@ function verificationReport(v,label){
   return '<section class="verification" aria-label="'+esc(label)+'"><strong'+(state==="FAILED"?' class="danger"':"")+'>'+esc(label)+' · '+state+'</strong>'+
     (details.length?'<div><small>'+details.join(" &nbsp; / &nbsp; ")+'</small></div>':"")+
     reasons.map(text=>'<div>'+esc(text)+'</div>').join("")+
-    (v?.checks?.sql==="UNVERIFIED"?'<div>Docker can test the server. Verifying the SQL schema requires a MATE update with isolated SQL checks.</div>':"")+'</section>'
+    (v?.checks?.sql==="UNVERIFIED"?'<div>Start Docker Desktop in Linux container mode. Check the pinned Python image in the README, then select Test in Docker.</div>':"")+'</section>'
 }
 function browserReport(b,key,expanded=false,overall){
   if(!b)return ""
@@ -246,7 +246,8 @@ function reviewedAnswer(t,open){
   const verdict=t.files?.length?verificationReport(t.verification,"Original build"):""
   if(!r)return prose(t.answer)+verdict
   const browser=browserReport(r.browser,t.id+"-browser",open.has(t.id+"-browser"),t.verification?.status)
-  if(!r.scores)return prose(r.answer||t.answer)+verdict+'<section class="review">'+browser+'</section>'
+  if(!r.scores)return prose(r.answer||t.answer)+verdict+'<section class="review">'+browser+
+    (t.files?.length?'<a class="btn secondary" data-report href="/api/runs/'+esc(t.id)+'/report" download>'+ico("download")+'Download build report</a>':"")+'</section>'
   function section(id,title,content){
     const key=t.id+"-"+id
     return '<details data-run="'+key+'" '+(open.has(key)?"open":"")+'><summary>'+esc(title)+'</summary>'+content+'</details>'
@@ -305,6 +306,17 @@ function buildProgress(t){
 }
 function recovery(t){
   if(!t.error)return ""
+  if(t.batch_repair){
+    const batch=t.batch_repair
+    return '<section class="review" aria-label="Repair approval"><strong>Public checks failed</strong>'+
+      (batch.spent?'<p>A repair was already reserved. MATE will not send it again.</p>':
+        '<p>Send the listed failures and source excerpts to Codex ('+esc(batch.model)+' · '+esc(batch.effort||"default")+' effort) for one patch? This uses 1 of '+esc(t.budget-t.used)+' remaining requests and may use paid credits. MATE will verify the model before reserving a request and recheck edits locally.</p>'+
+        '<p>Files shared · '+batch.paths.map(esc).join(", ")+'</p>'+
+        '<details data-run="'+esc(t.id)+'-repair"><summary>Review the exact message</summary><pre>'+esc(batch.prompt)+'</pre></details>'+
+        '<p role="status" hidden></p><p role="alert" class="danger" hidden></p>'+
+        '<button class="primary" data-repair="'+t.id+'">Approve one Codex repair</button>')+
+      '<button data-keep="'+t.id+'">Keep original draft</button></section>'
+  }
   if(t.saved_steps==null)return '<p class="danger">'+esc(t.error)+'</p>'+(t.state==="failed"&&t.steps.some(s=>s.state==="done")?'<p class="fine">There are no saved replies to continue from. Nothing was sent again.</p>':"")
   const when=t.resume_at?" MATE will continue automatically after "+new Date(t.resume_at*1000).toLocaleString()+" while open.":""
   const label=t.retry_online?"Approve one more Codex attempt"+(t.extra?" (+"+t.extra+" to budget)":""):t.extra?"Approve "+t.extra+" more "+(t.extra===1?"call":"calls")+" and continue":"Continue"
@@ -392,7 +404,7 @@ async function viewer(id){
   const data=await api("/runs/"+id+"/files")
   const names=Object.keys(data.files)
   const preview=hasPreview(data.mode)
-  const recheck=preview?'<button class="secondary" id="recheck" title="Uses temporary data and no AI calls">'+ico("rotate-ccw")+'Test in browser</button>':data.mode==="custom"&&turns.find(t=>t.id===id)?.request.isolated_test?'<button class="secondary" id="recheck" title="Uses temporary data and no AI calls">'+ico("rotate-ccw")+'Test in Docker</button>':""
+  const recheck=preview?'<button class="secondary" id="recheck" title="Uses temporary data and no AI calls">'+ico("rotate-ccw")+'Test in browser</button>':data.mode==="custom"&&names.includes("schema.sql")?'<button class="secondary" id="recheck" title="Uses temporary data and no AI calls">'+ico("rotate-ccw")+'Test in Docker</button>':""
   const note=data.mode==="custom"?'<small class="fine">Review the files and test results before running the download.</small>':""
   show("Project files",note+'<div class="line"><select id="file" aria-label="View">'+(preview?'<option value="">Live preview</option>':"")+names.map(n=>'<option>'+esc(n)+'</option>').join("")+'</select>'+recheck+'</div><div class="review" id="recheck-result" role="status" hidden></div><div id="view"></div>',
        '<a class="primary btn" download href="/api/runs/'+id+'/download">'+ico("download")+"Download ZIP</a>","viewer")
@@ -477,6 +489,29 @@ document.addEventListener("click",safeAsync(async e=>{
   else if(d.example){mode=d.example;if(!prompt.value){prompt.value=examples[mode];prompt.oninput()}sync();prompt.focus()}
   else if(d.view)await viewer(d.view)
   else if(d.copy){await navigator.clipboard.writeText(turns.find(t=>t.id===d.copy).answer);toast("Copied")}
+  else if(d.repair||d.keep){
+    const t=turns.find(t=>t.id===(d.repair||d.keep))
+    if(!t?.batch_repair)return
+    b.disabled=true
+    const card=b.closest("section")
+    const status=card.querySelector('[role="status"]'),error=card.querySelector('[role="alert"]')
+    if(error)error.hidden=true
+    if(d.repair&&status){
+      status.textContent="Checking Codex availability and submitting your decision…"
+      status.hidden=false
+    }
+    try{
+      await api("/runs/"+t.id+"/repair","POST",{digest:t.batch_repair.digest,approve:!!d.repair})
+      await poll()
+    }catch(e){
+      if(!error||!card.isConnected)throw e
+      error.textContent=e.message
+      error.hidden=false
+    }finally{
+      if(status)status.hidden=true
+      b.disabled=false
+    }
+  }
   else if(d.resume||d.stop){
     const t=turns.find(t=>t.id===(d.resume||d.stop))
     b.disabled=true

@@ -8,7 +8,16 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from . import artifact, browsercheck, coordination, manager, skills, source_checks
+from . import (
+    artifact,
+    browsercheck,
+    coordination,
+    manager,
+    repair,
+    skills,
+    source_checks,
+    verification,
+)
 from .domain import (
     BadOutput,
     ConnectionFailed,
@@ -105,8 +114,10 @@ class Engine:
         return str(plan.chat or plan.id)
 
     def launch(self, plan):
-        rid = str(plan.id)
-        task = asyncio.create_task(self.execute(plan))
+        self._track(str(plan.id), self.execute(plan))
+
+    def _track(self, rid, work):
+        task = asyncio.create_task(work)
         self.tasks[rid] = task
 
         def release(finished):
@@ -114,6 +125,86 @@ class Engine:
                 self.tasks.pop(rid, None)
 
         task.add_done_callback(release)
+
+    async def decide_repair(self, rid, digest, approve):
+        if rid in self.tasks:
+            raise Problem("This request is already working.")
+        if approve:
+            # A known block costs no attempt. Revalidate inside the write transaction
+            # in case the user declined, stopped, or approved in another tab.
+            plan = self.db.repair_preflight(rid, digest)
+            self.hub.check(plan.members[0])
+            await self.hub.check_repair_model(plan.members[0])
+            if plan.protect_credits and hasattr(self.hub, "check_usage"):
+                await self.hub.check_usage()
+        pending = self.db.decide_repair(rid, digest, approve)
+        if not approve:
+            self.db.finish(
+                rid,
+                "done",
+                "Original draft kept. No further request was sent.",
+                pending[1],
+                review=pending[2],
+            )
+            return
+        self._track(rid, self._repair(*pending))
+
+    async def _repair(self, plan, files, previous, proposal, step):
+        rid = str(plan.id)
+        try:
+            async with self.capacity:
+                lead = plan.members[0]
+                raw = await self.hub.call(
+                    lead,
+                    proposal["prompt"],
+                    workspace=None,
+                    short=False,
+                    structured=True,
+                )
+                candidate = repair.apply_patch(files, proposal, raw)
+                checked = await repair.recheck(
+                    plan, candidate, previous, self.hub.tools
+                )
+                verdict = verification.original(
+                    plan.mode,
+                    checked["browser"],
+                    checked["checks"],
+                    True,
+                    checked["public_checks"],
+                )
+                if verdict["checks"]["source"] != verification.PASSED or (
+                    plan.mode != "code" and verdict["status"] != verification.PASSED
+                ):
+                    raise BadOutput("The proposed edits did not pass.")
+                self.db.result(
+                    step,
+                    "done",
+                    "Applied one approved patch and repeated public checks.",
+                )
+                self.db.finish(
+                    rid,
+                    "done",
+                    "Applied the approved repair. See the new check results.",
+                    candidate,
+                    review=checked,
+                )
+        except asyncio.CancelledError:
+            self.db.finish(
+                rid,
+                "interrupted",
+                error="Repair interrupted. No second repair will be sent.",
+            )
+            raise
+        except Exception:  # noqa: BLE001 - a failed dispatch must never be replayed
+            # The provider may already have charged. Never resend or surface raw provider data.
+            self.db.result(step, "failed", "Repair failed or could not be verified.")
+            self.db.finish(
+                rid,
+                "done",
+                "The repair could not be accepted. Original draft kept. No further repair will be sent.",
+                files,
+                review=previous,
+            )
 
     def resume(
         self, rid, extra=0, *, automatic=False, retry_online=None, repair_files=None
@@ -161,7 +252,17 @@ class Engine:
                 if not self.db.start(rid):
                     return
                 review = {}
-                result, files = await self.work(plan, review)
+                try:
+                    result, files = await self.work(plan, review)
+                except repair.Candidate as draft:
+                    files, review = draft.files, draft.review
+                    result = "Public checks failed. The draft is unchanged."
+                if (
+                    files
+                    and repair.eligible(plan)
+                    and self.db.offer_repair(plan, files, review)
+                ):
+                    return
                 self.db.finish(rid, "done", result, files, review=review)
         except asyncio.CancelledError:
             self.db.finish(rid, "interrupted", error="Work was interrupted.")
@@ -285,6 +386,7 @@ class Engine:
             short=False,
             structured=False,
             validate=None,
+            validate_final=None,
         ):
             nonlocal used, failures
             visits[i] = visits.get(i, 0) + 1
@@ -300,7 +402,8 @@ class Engine:
                 record_actor(actor)
                 used += 1
                 try:
-                    return await validate(raw) if validate else raw
+                    validator = validate_final or validate
+                    return await validator(raw) if validator else raw
                 except BadOutput as exc:
                     raise Hold(
                         "A saved step did not pass the current checks. " + str(exc)
@@ -444,7 +547,9 @@ class Engine:
                         )
                     if fix:
                         result = manager.complete_repair(fix, result)
-                    output = await validate(result) if validate else result
+                    last = index + 1 >= len(choices) or failures >= plan.limit - minimum
+                    validator = validate_final if last and validate_final else validate
+                    output = await validator(result) if validator else result
                     # Check new handoffs before accepting them. Earlier saved pages
                     # can still use the visibility hints on the next script request.
                     if (

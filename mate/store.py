@@ -5,6 +5,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
+from . import repair
 from .domain import Problem, Quota, RequestPlan, object_reply
 from .manager import file_plan
 
@@ -250,6 +251,15 @@ class Store:
             "SELECT count(*) FROM checkpoints WHERE run=? AND name NOT LIKE 'archived/%'",
             (rid,),
         ).fetchone()[0]
+        pending = Store._pending(c, row["id"])
+        if pending:
+            _, _, _, proposal = pending
+            return {
+                "batch_repair": {**proposal, "spent": Store._spent(c, row["id"])},
+                "saved_steps": saved,
+                "can_resume": False,
+                "resume_at": None,
+            }
         members = row["request"]["members"]
         expected = len(members) + 1 if len(members) > 1 else 1
         if row["request"].get("local_review"):
@@ -549,6 +559,20 @@ class Store:
                 "advisory_score": review.get("overall"),
                 "local_review": bool(request.get("local_review")),
                 "source_checks": review.get("checks", []),
+                "public_checks": {
+                    key: value
+                    for key, value in (review.get("public_checks") or {}).items()
+                    if key
+                    in (
+                        "source_issues",
+                        "sql",
+                        "backend_checks",
+                        "rejected",
+                        "unavailable",
+                    )
+                }
+                if recorded == hashes
+                else {},
                 "runtime": {
                     k: runtime[k]
                     for k in ("status", "checks", "issues", "widths", "isolated")
@@ -566,44 +590,146 @@ class Store:
                 "UPDATE runs SET state='running' WHERE id=? AND state='queued'", (rid,)
             ).rowcount
 
-    def reserve(self, rid, title, member, *, name=None, protect=False):
+    @staticmethod
+    def _spent(c, rid):
+        # Approved retries do not erase a repair. The marker survives recovery cleanup.
+        return (
+            c.execute(
+                "SELECT 1 FROM steps s JOIN attempts a ON a.step=s.id WHERE s.run=? AND a.name=?",
+                (rid, repair.MARKER),
+            ).fetchone()
+            is not None
+        )
+
+    @staticmethod
+    def _pending(c, rid):
+        row = c.execute(
+            """SELECT request,reply FROM runs JOIN checkpoints ON run=id
+               WHERE id=? AND name=? AND state IN ('paused','interrupted')""",
+            (rid, repair.PENDING),
+        ).fetchone()
+        if not row:
+            return None
+        plan = RequestPlan.model_validate_json(row["request"])
+        snapshot = json.loads(row["reply"])
+        files, review = snapshot["files"], snapshot["review"]
+        proposal = repair.proposal(plan, files, review)
+        if not proposal:
+            raise Problem("This draft is no longer eligible for repair.")
+        return plan, files, review, proposal
+
+    def offer_repair(self, plan, files, review):
+        """Persist a private draft. Merely offering a repair does not reserve a call."""
+        rid = str(plan.id)
+        snapshot = repair.public_snapshot(files, review)
+        if snapshot["file_digests"] != review.get("file_digests"):
+            return False
+        if not repair.proposal(plan, files, snapshot):
+            return False
         with self.tx() as c:
-            if protect and member == 0:
-                local_review = c.execute(
-                    "SELECT json_extract(request,'$.local_review') FROM runs WHERE id=?",
+            if self._spent(c, rid):
+                return False
+            if plan.protect_credits:
+                count = c.execute(
+                    """SELECT count(*) FROM steps JOIN attempts ON step=id WHERE run=? AND member=0
+                       AND NOT EXISTS (SELECT 1 FROM approved_retries WHERE step=steps.id)""",
                     (rid,),
-                ).fetchone()
-                if (
-                    local_review
-                    and local_review[0]
-                    and name != "0/1/Assign specialist work"
-                ):
-                    raise Quota("Local review allows only the online planning step.")
-                attempts = c.execute(
-                    "SELECT name FROM steps JOIN attempts ON step=id WHERE run=? AND member=0 AND NOT EXISTS (SELECT 1 FROM approved_retries WHERE step=steps.id)",
-                    (rid,),
-                ).fetchall()
-                if (
-                    not name
-                    or len(attempts) >= 2
-                    or any(a["name"] == name for a in attempts)
-                ):
-                    raise Quota(
-                        "Codex already attempted this step. Credit protection stopped another online request."
-                    )
-            n = c.execute(
-                "UPDATE runs SET used=used+1,updated=? WHERE id=? AND state='running' AND used<budget",
+                ).fetchone()[0]
+                if count >= 2:
+                    return False
+            updated = c.execute(
+                """UPDATE runs SET state='paused',updated=?,error='Public checks failed. Review one optional Codex repair.'
+                   WHERE id=? AND state='running' AND used<budget""",
                 (time.time(), rid),
             )
-            if not n.rowcount:
-                raise Quota("No calls remain or the run has stopped.")
-            step = c.execute(
-                "INSERT INTO steps(run,title,member,started,state) VALUES(?,?,?,?,'running')",
-                (rid, title, member, time.time()),
-            ).lastrowid
-            if name:
-                c.execute("INSERT INTO attempts VALUES(?,?)", (step, name))
-            return step
+            if not updated.rowcount:
+                return False
+            c.execute("UPDATE recovery SET wake=NULL WHERE run=?", (rid,))
+            c.execute(
+                "INSERT INTO checkpoints VALUES(?,?,?,0)",
+                (rid, repair.PENDING, json.dumps({"files": files, "review": snapshot})),
+            )
+            return True
+
+    @classmethod
+    def _decision(cls, c, rid, digest, approve):
+        pending = cls._pending(c, rid)
+        if not pending or digest != pending[3]["digest"] or type(approve) is not bool:
+            raise Problem("This repair is no longer available. Refresh the chat.")
+        if approve and (not repair.eligible(pending[0]) or cls._spent(c, rid)):
+            raise Quota("This batch cannot send another repair.")
+        return pending
+
+    def repair_preflight(self, rid, digest):
+        with self.tx(False) as c:
+            return self._decision(c, rid, digest, True)[0]
+
+    def decide_repair(self, rid, digest, approve):
+        """BEGIN IMMEDIATE covers consent, the attempt marker and budget debit."""
+        with self.tx() as c:
+            plan, files, review, proposal = self._decision(c, rid, digest, approve)
+            if not c.execute(
+                """UPDATE runs SET state='running',updated=?,error=''
+                   WHERE id=? AND rowid=(SELECT max(rowid) FROM runs WHERE chat=?)""",
+                (time.time(), rid, str(plan.chat or plan.id)),
+            ).rowcount:
+                raise Problem("Only the latest waiting version can be repaired.")
+            step = None
+            if approve:
+                step = self._reserve(
+                    c,
+                    rid,
+                    "Repair public failures",
+                    0,
+                    repair.MARKER,
+                    plan.protect_credits,
+                )
+            return plan, files, review, proposal, step
+
+    def reserve(self, rid, title, member, *, name=None, protect=False):
+        if name == repair.MARKER:
+            raise Quota("Review the batch and approve the repair first.")
+        with self.tx() as c:
+            return self._reserve(c, rid, title, member, name, protect)
+
+    @staticmethod
+    def _reserve(c, rid, title, member, name, protect):
+        if protect and member == 0:
+            local_review = c.execute(
+                "SELECT json_extract(request,'$.local_review') FROM runs WHERE id=?",
+                (rid,),
+            ).fetchone()
+            if (
+                local_review
+                and local_review[0]
+                and name != "0/1/Assign specialist work"
+            ):
+                raise Quota("Local review allows only the online planning step.")
+            attempts = c.execute(
+                "SELECT name FROM steps JOIN attempts ON step=id WHERE run=? AND member=0 AND NOT EXISTS (SELECT 1 FROM approved_retries WHERE step=steps.id)",
+                (rid,),
+            ).fetchall()
+            if (
+                not name
+                or len(attempts) >= 2
+                or any(a["name"] == name for a in attempts)
+            ):
+                raise Quota(
+                    "Codex already attempted this step. Credit protection stopped another online request."
+                )
+        n = c.execute(
+            "UPDATE runs SET used=used+1,updated=? WHERE id=? AND state='running' AND used<budget",
+            (time.time(), rid),
+        )
+        if not n.rowcount:
+            raise Quota("No calls remain or the run has stopped.")
+        step = c.execute(
+            "INSERT INTO steps(run,title,member,started,state) VALUES(?,?,?,?,'running')",
+            (rid, title, member, time.time()),
+        ).lastrowid
+        if name:
+            c.execute("INSERT INTO attempts VALUES(?,?)", (step, name))
+        return step
 
     def result(self, step, state, note, *, reply=None, metrics=None):
         with self.tx() as c:

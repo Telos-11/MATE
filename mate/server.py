@@ -19,9 +19,9 @@ from starlette.staticfiles import StaticFiles
 from . import (
     artifact,
     browsercheck,
-    isolated,
     manager,
     preview,
+    repair,
     skills,
     verification,
     workflow,
@@ -40,6 +40,11 @@ class ContinueRun(Strict):
     extra: int = Field(default=0, ge=0, le=17, strict=True)
     retry_online: int | None = Field(default=None, ge=1, strict=True)
     repair_files: list[str] | None = Field(default=None, max_length=48)
+
+
+class RepairDecision(Strict):
+    digest: str = Field(pattern="^[0-9a-f]{64}$")
+    approve: bool = Field(strict=True)
 
 
 TEAM_KEY = "team/v1"
@@ -94,11 +99,18 @@ class Access:
         self.actions[key] = time.monotonic() + seconds
 
 
+class DesktopProviders(Providers):
+    """Desktop-only preflight. The frozen pilot keeps its original adapter."""
+
+    async def check_repair_model(self, member):
+        await repair.check_codex_choice(self.binaries.get("codex"), self.work, member)
+
+
 def make_app(home, tools, url, port, access):
     work = home / "jobs"
     work.mkdir(exist_ok=True)
     db = Store(home / "mate.sqlite3")
-    providers = Providers(db, tools, url, work)
+    providers = DesktopProviders(db, tools, url, work)
     engine = Engine(db, providers)
     signins = SignIns(providers)
     downloads = Downloads(providers)
@@ -446,6 +458,7 @@ def make_app(home, tools, url, port, access):
             report["runtime"],
             report["source_checks"],
             report["matches_review"],
+            report.get("public_checks"),
         )
         return report
 
@@ -480,6 +493,13 @@ def make_app(home, tools, url, port, access):
     @app.post("/api/runs/{rid}/stop")
     async def stop(rid: UUID):
         engine.stop(str(rid))
+        return {"ok": True}
+
+    @app.post("/api/runs/{rid}/repair")
+    async def decide_repair(rid: UUID, body: RepairDecision):
+        if test_lock.locked():
+            raise Problem("Wait for the current browser test to finish.")
+        await engine.decide_repair(str(rid), body.digest, body.approve)
         return {"ok": True}
 
     @app.post("/api/runs/{rid}/resume")
@@ -524,38 +544,9 @@ def make_app(home, tools, url, port, access):
                     probe = workflow.Probe.model_validate(test) if test else None
                 except ValidationError:
                     probe = None
-                issues = await asyncio.to_thread(
-                    artifact.custom_retest_issues, source, probe
-                )
-                observed = await browsercheck.check_browser(
-                    source, mode, isolated_test=True, probe=probe
-                )
-                checks = rejected = unavailable = None
-                if not probe:
-                    unavailable = "No supported backend test plan was recorded."
-                elif (
-                    observed.get("isolated") is True
-                    and observed.get("status") == "passed"
-                ):
-                    try:
-                        checks = await workflow.backend_check(
-                            source,
-                            probe,
-                            strict_types=True,
-                            extended=True,
-                            same_origin=True,
-                        )
-                    except BadOutput as exc:
-                        rejected = str(exc)
-                    except isolated.Unavailable:
-                        unavailable = "The additional server tests were unavailable. Start Docker and check again."
+                observed, public = await verification.inspect_custom(source, probe)
                 return verification.retest(
-                    mode,
-                    observed,
-                    issues=issues,
-                    backend_checks=checks,
-                    rejected=rejected,
-                    unavailable=unavailable,
+                    mode, observed, issues=public.pop("source_issues"), **public
                 )
             # A fresh browser observation alone cannot certify the saved source.
             checks = None
