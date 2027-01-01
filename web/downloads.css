@@ -1,0 +1,25 @@
+dialog.downloads-dialog{width:min(520px,95vw)}
+.downloads-dialog footer{justify-content:flex-start}
+#downloads>.fine{margin:0 0 15px;font-size:14px}
+.download-status{color:var(--muted);margin-bottom:10px;overflow-wrap:anywhere}
+#download-list .download-model{padding:16px 0;gap:9px 12px;border-top:1px solid var(--line)}
+.download-model button{min-width:116px;min-height:40px;padding:8px 10px;gap:6px;color:var(--accent)}
+.download-model button .ico{width:16px;height:16px;stroke-width:2}
+.download-model button[aria-disabled=true]{cursor:default;opacity:.6}
+.download-model:is([data-state=queued],[data-state=downloading]) button{color:var(--ink)}
+.download-model[data-state=installed] button{color:#087158;background:none;border-color:transparent;opacity:1}
+#downloads .download-info{flex:1 0 100%;font-variant-numeric:tabular-nums}
+.download-info progress{width:100%;display:block;border:none;appearance:none;height:6px;border-radius:4px;overflow:hidden;margin:3px 0 5px;accent-color:var(--accent);background:var(--wash)}
+.download-info progress::-webkit-progress-bar{background:var(--wash)}
+.download-info progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
+.download-info progress:indeterminate{appearance:auto}
+.download-model[data-state=failed] .download-info small{color:#ad3832}
+.download-model[data-state=queued] .download-info small{color:var(--accent)}
+#download-other{border-top:1px solid var(--line);overflow-wrap:anywhere}
+#download-other h3{font-size:14px;margin:14px 0 2px}
+#download-other .fine{margin:0 0 2px}
+@media(max-width:400px){
+  .download-model button{min-width:94px;padding:8px;font-size:13px}
+  .download-model button .ico{display:none}
+  .download-model b{font-size:14px}
+}

@@ -1,0 +1,11 @@
+.venv/
+.idea/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.sqlite*
+*.log
+/dist/
+/build/
+*.spec
+.env

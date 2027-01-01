@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#173830;--accent:#12604c;--paper:#f4f6f0;--panel:#fff;--ring:#188466;--unit:24px;--title:Georgia,serif}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink);overflow-wrap:anywhere;--muted:color-mix(in srgb,var(--ink) 74%,var(--panel));--edge:color-mix(in srgb,var(--ink) 16%,var(--panel));--wash:color-mix(in srgb,var(--ring) 9%,var(--panel))}
+button,input,select,textarea{font:inherit;color:inherit;min-width:0;max-width:100%}
+button{min-height:42px;padding:9px 16px;border:1px solid var(--edge);background:var(--panel);border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:background .14s}
+button:hover{background:var(--wash)}button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+input:not([type=checkbox]),select,textarea{padding:11px 12px;border:1px solid var(--edge);border-radius:9px;background:var(--panel);width:100%;display:block;min-height:46px}
+::placeholder{color:var(--muted);opacity:.85}input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+main{max-width:1192px;margin:auto;padding:clamp(20px,5vw,68px) clamp(16px,5vw,58px)}
+header{padding-bottom:clamp(18px,3vw,38px);display:flex;align-items:flex-start;gap:18px}
+.logo{color:var(--accent);width:50px;flex:none;margin-top:6px}
+h1,h2,p{margin:0}h1{font:normal clamp(36px,5vw,64px)/1.06 var(--title);letter-spacing:-.045em}
+h2{font:600 22px/1.2 var(--title);letter-spacing:-.025em}
+header p{margin-top:10px;max-width:60ch;color:var(--muted)}
+#grid{display:grid;grid-template-columns:minmax(265px,33%) minmax(0,1fr);align-items:start;gap:clamp(24px,4vw,48px)}
+#grid.top{grid-template-columns:1fr}.top #fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr))}
+section,form,header>div,.info,#actions{min-width:0}
+form{padding:var(--unit);background:var(--panel);border:1px solid var(--edge);border-radius:18px;box-shadow:0 8px 30px #16253905}
+label{font-size:14px;font-weight:600;display:block;min-width:0}
+label input,label select,label textarea{font-weight:400;margin-top:6px;font-size:16px}
+label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
+#fields{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:20px 0}
+#actions,.tools,.row-actions,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#save{background:var(--accent);color:white;border-color:transparent;flex:1;min-height:46px}
+#save:hover{filter:brightness(1.15)}
+#status{font-size:14px;color:var(--muted)}#status:not(:empty){margin-top:14px}
+.heading{justify-content:space-between;padding:5px 0 18px}
+output,.tag{color:var(--ink);background:var(--wash);border-radius:6px;padding:3px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.tools{margin-bottom:18px;align-items:stretch}
+.tools input{flex:2 1 190px}.tools select{flex:1 1 125px}
+#items{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#items.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+li{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:calc(var(--unit) * .72);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;min-width:0}
+li .info{flex:1 1 165px}.info strong{white-space:pre-wrap;font-size:17px}
+.cards li{align-items:stretch;flex-direction:column}.cards li .info{flex:auto}
+dl{margin:6px 0 0;display:grid;gap:4px;font-size:14px}
+dl div{display:flex;gap:6px;flex-wrap:wrap}dt{color:var(--muted)}dd{margin:0;white-space:pre-wrap}
+.row-actions{gap:5px}.row-actions button{padding:7px 12px;min-height:40px}
+button[data-mate-delete]{background:none;color:var(--muted);border-color:transparent}
+button[data-mate-delete]:hover{color:#9f302b;background:#ffece8}
+#empty{padding:46px 16px;border-block:1px solid var(--edge);text-align:center}
+#empty svg{width:54px;color:var(--ring);margin-bottom:12px}
+#empty p{max-width:38ch;margin:9px auto;color:var(--muted);font-size:15px}
+@media(max-width:800px){#grid{grid-template-columns:1fr}.logo{width:34px}header{gap:12px}form{padding:18px}#items{gap:9px}}
+@media(max-width:460px){.tools>*{flex-basis:100%!important}.logo{width:26px}.heading{align-items:flex-start}.row-actions button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="currentColor"/><path d="M11 30 24 37 37 30M11 23 24 30 37 23M11 16 24 9 37 16 24 23Z" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><h1 id="name"></h1><p id="intro"></p></div>
+</header>
+<div id="grid">
+<form data-mate-form>
+<h2 id="form-title"></h2>
+<div id="fields"></div>
+<div id="actions"><button type="submit" id="save"></button><button type="button" data-mate-cancel hidden></button></div>
+<p id="status" role="status"></p>
+</form>
+<section aria-labelledby="collection">
+<div class="heading"><h2 id="collection"></h2><output id="count" aria-label="Number of records"></output></div>
+<div class="tools"><input type="search" id="search" aria-label="Search records"><select id="filter" aria-label="Filter records" hidden></select><select id="sort" aria-label="Sort records"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="alphabetical">A to Z</option></select></div>
+<div id="empty" hidden><svg viewBox="0 0 60 46" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="14" y="8" width="34" height="32" rx="5" transform="rotate(-11 31 24)" opacity=".45"/><rect x="17" y="7" width="34" height="32" rx="5" fill="var(--paper)" transform="rotate(9 34 23)"/><path d="M24 16L42 19M23 22L37 24M22 28L31 29" stroke-linecap="round"/></svg><h2 id="empty-heading"></h2><p id="empty-hint"></p></div>
+<ul id="items"></ul>
+</section>
+</div>
+</main>
+<script>
+"use strict";
+const mateSpec = @@MATE_SPEC@@; // end mateSpec
+const {content:c,theme:t,records:r,workflow:w}=mateSpec
+const $=id=>document.getElementById(id)
+const palettes={
+  pine:["#173830","#12604c","#f4f6f0","#fff","#188466"],
+  cobalt:["#172443","#244cca","#f0f4fd","#fff","#305ed8"],
+  ocean:["#122f46","#006c7b","#eff8f8","#fff","#00788b"],
+  aubergine:["#37243e","#663776","#f8f4fb","#fff","#874790"],
+  ochre:["#3e2f1a","#894b02","#faf7eb","#fffefa","#ac6815"],
+  clay:["#432720","#a23d27","#fcf4ef","#fffdfb","#b8412e"],
+  graphite:["#1d2428","#26323b","#f3f4f6","#fff","#465568"],
+  night:["#edf1ff","#405cbd","#0f1626","#192439","#8da6ff"]
+}
+const root=document.documentElement.style
+palettes[t.palette].forEach((color,i)=>root.setProperty('--'+['ink','accent','paper','panel','ring'][i],color))
+root.setProperty('--title',({editorial:'Georgia,serif',modern:'system-ui,sans-serif',technical:'Consolas,monospace'})[t.typography])
+root.setProperty('--unit',t.density==='compact'?'16px':'24px')
+$('grid').className=t.layout
+document.title=$('name').textContent=c.name
+$('intro').textContent=c.introduction
+$('collection').textContent=c.collection
+const form=document.querySelector('[data-mate-form]'),cancel=document.querySelector('[data-mate-cancel]')
+const list=$('items'),search=$('search'),sort=$('sort'),filter=$('filter'),statusText=$('status')
+list.className=w.display
+sort.value=w.order
+search.placeholder=w.search_hint
+cancel.textContent=w.cancel
+const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node}
+const fields=[{label:r.title_label,kind:'text',key:'title'},...r.extra.map((f,i)=>({...f,key:'field_'+i}))]
+let choice=null
+for(const f of fields){
+  const label=el('label',f.label)
+  const control=el(f.kind==='choice'?'select':f.kind==='notes'?'textarea':'input')
+  control.id='record-'+f.key
+  control.name=f.key
+  label.htmlFor=control.id
+  if(f.kind==='choice'){
+    const options=[...new Set(f.options.split(',').map(v=>v.trim()).filter(Boolean))]
+    for(const option of options)control.add(new Option(option,option))
+    if(!choice){
+      choice=f.key;filter.hidden=false
+      filter.setAttribute('aria-label','Filter by '+f.label)
+      filter.add(new Option(f.label+' · All',''))
+      for(const option of options)filter.add(new Option(option,option))
+    }
+  }else if(f.kind!=='notes'){
+    control.type=f.kind
+    if(f.kind==='number')control.step='any'
+  }
+  if(f.kind==='text'||f.kind==='notes')control.maxLength=f.kind==='text'?240:1600
+  if(f.key==='title'){control.required=true;control.placeholder=r.title_hint}
+  f.control=control
+  label.append(control);$('fields').append(label)
+}
+const titleField=fields[0].control
+let rows=[],editing=null,busy=false
+function setMode(record){
+  form.reset()
+  editing=record?.id??null
+  $('form-title').textContent=record?w.edit:w.add
+  $('save').textContent=record?w.save:w.add
+  cancel.hidden=!record
+  if(record)for(const f of fields){
+    if(f.kind==='checkbox')f.control.checked=Boolean(record[f.key])
+    else if(record[f.key]!==undefined)f.control.value=record[f.key]
+  }
+}
+function setBusy(value){
+  busy=value
+  document.querySelectorAll('form button,form input,form select,form textarea,li button').forEach(node=>node.disabled=busy)
+}
+function draw(){
+  const q=search.value.trim().toLocaleLowerCase()
+  const shown=rows.filter(row=>(!filter.value||row[choice]===filter.value)&&fields.some(f=>String(row[f.key]??'').toLocaleLowerCase().includes(q)))
+  shown.sort((a,b)=>sort.value==='alphabetical'?String(a.title).localeCompare(String(b.title)):sort.value==='oldest'?a.id-b.id:b.id-a.id)
+  list.replaceChildren()
+  $('count').textContent=String(shown.length)
+  $('empty').hidden=shown.length>0
+  $('empty-heading').textContent=rows.length?'No matches':c.empty_heading
+  $('empty-hint').textContent=rows.length?'Try another search or filter.':c.empty_hint
+  for(const row of shown){
+    const li=el('li'),info=el('div'),actions=el('div'),details=el('dl')
+    li.dataset.mateRow=String(row.id)
+    info.className='info';actions.className='row-actions'
+    info.append(el('strong',row.title))
+    for(const f of fields.slice(1)){
+      const value=row[f.key]
+      if(value===''||value==null)continue
+      const group=el('div')
+      group.append(el('dt',f.label),el('dd',f.kind==='checkbox'?(value?'Yes':'No'):value))
+      details.append(group)
+    }
+    if(details.childElementCount)info.append(details)
+    const edit=el('button',w.edit),remove=el('button',w.delete)
+    edit.type=remove.type='button'
+    edit.disabled=remove.disabled=busy
+    edit.dataset.mateEdit='';remove.dataset.mateDelete=''
+    edit.onclick=()=>{if(!busy){statusText.textContent='';setMode(row);titleField.focus()}}
+    remove.onclick=()=>mutate('DELETE',row.id)
+    actions.append(edit,remove);li.append(info,actions);list.append(li)
+  }
+}
+async function load(){
+  const response=await fetch('/api/records')
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(!Array.isArray(data))throw Error()
+  rows=data;draw()
+}
+async function mutate(method,id,body){
+  if(busy)return
+  setBusy(true)
+  let saved=false
+  try{
+    const url=id===null?'/api/records':'/api/records/'+id
+    const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+    if(!response.ok)throw Error()
+    saved=true
+    if(method!=='DELETE'||editing===id)setMode(null)
+    if(method==='POST'){search.value='';filter.value=''}
+    await load()
+    statusText.textContent=method==='DELETE'?w.deleted_message:w.saved_message
+  }catch{
+    statusText.textContent=saved?'Saved. Reload to see the latest records.':w.error_message
+  }finally{setBusy(false)}
+}
+form.onsubmit=event=>{
+  event.preventDefault()
+  if(!titleField.value.trim()){titleField.focus();statusText.textContent='Enter a value for '+r.title_label+'.';return}
+  const values={}
+  for(const f of fields){
+    const ctl=f.control
+    values[f.key]=f.kind==='checkbox'?ctl.checked:f.kind==='number'&&ctl.value!==''?ctl.valueAsNumber:ctl.value.trim()
+  }
+  if(editing===null)mutate('POST',null,values)
+  else mutate('PATCH',editing,values)
+}
+cancel.onclick=()=>{setMode(null);statusText.textContent='';titleField.focus()}
+form.onkeydown=event=>{if(event.key==='Escape'&&editing!==null&&!busy)cancel.click()}
+search.oninput=sort.onchange=filter.onchange=draw
+setMode(null);setBusy(true)
+load().catch(()=>statusText.textContent='Unable to load your records. Reload to retry.').finally(()=>setBusy(false))
+</script>
+</body>
+</html>

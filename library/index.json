@@ -1,0 +1,114 @@
+[
+  {
+    "name": "frontend-design",
+    "source": "anthropics/skills",
+    "category": "Frontend",
+    "url": "https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/frontend-design",
+    "sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3"
+  },
+  {
+    "name": "webapp-testing",
+    "source": "anthropics/skills",
+    "category": "Testing",
+    "url": "https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/webapp-testing",
+    "sha256": "51b7349e77ec63b7744a6f63647e7566a0b4d2e301121cc10e8c2113af6556a2"
+  },
+  {
+    "name": "web-artifacts-builder",
+    "source": "anthropics/skills",
+    "category": "Frontend",
+    "url": "https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/web-artifacts-builder",
+    "sha256": "81c5002c6643b0de7b8710b00e7a9038daa6fb9b68d59870ee6adb12da8d10f8"
+  },
+  {
+    "name": "playwright",
+    "source": "openai/skills",
+    "category": "Testing",
+    "url": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/playwright",
+    "sha256": "0ffaabcc8e0990627c4725f18bf1c7955534a796c1c199e872909de2013ce6a8"
+  },
+  {
+    "name": "security-best-practices",
+    "source": "openai/skills",
+    "category": "Backend",
+    "url": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/security-best-practices",
+    "sha256": "7b3dae1ffc5434d890f3c65c8f552af52d0307fab3b35dec13013c9ca3844c4f"
+  },
+  {
+    "name": "aspnet-core",
+    "source": "openai/skills",
+    "category": "Backend",
+    "url": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/aspnet-core",
+    "sha256": "1f487ef3565e5ac1ee6c93cbeb9ac666292b30285877c82ddb0a77c9777fe92f"
+  },
+  {
+    "name": "gh-fix-ci",
+    "source": "openai/skills",
+    "category": "Testing",
+    "url": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-fix-ci",
+    "sha256": "7b326b4a2f0f5f85122144628ec02077e48841e0e0e82efce88b3415bcfb7c26"
+  },
+  {
+    "name": "accessibility",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Frontend",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/accessibility",
+    "sha256": "267fb2a0707d6142f2871f22688203a42ba21291a2aa200fb740936e41362b5d"
+  },
+  {
+    "name": "best-practices",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Frontend",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/best-practices",
+    "sha256": "9d1f10a08cd7a94176ce160ec860dbd3ecfadad75d46546001883f1f907c5c3e"
+  },
+  {
+    "name": "core-web-vitals",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Frontend",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/core-web-vitals",
+    "sha256": "731aa78c0347e8b3e191b75962175bee058ce73817278e610ac0fe546e685914"
+  },
+  {
+    "name": "performance",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Frontend",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/performance",
+    "sha256": "b0c220185d88c61f7770eb127d8facf86c86d2dd1fd82b86e15a4965a0137265"
+  },
+  {
+    "name": "seo",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Frontend",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/seo",
+    "sha256": "57cd16566c2c706186b643644dec2884da89c42f296843364c65a40a4d566ae6"
+  },
+  {
+    "name": "web-quality-audit",
+    "source": "addyosmani/web-quality-skills",
+    "category": "Testing",
+    "url": "https://github.com/addyosmani/web-quality-skills/tree/afa8da942115f2961fdbfa80807ea0b232ff6c00/skills/web-quality-audit",
+    "sha256": "1903cfb4dcba987d50dc7a51f6c19ec43830ff924c2c8f78979d8775fbe20f91"
+  },
+  {
+    "name": "supabase-postgres-best-practices",
+    "source": "supabase/agent-skills",
+    "category": "Database",
+    "url": "https://github.com/supabase/agent-skills/tree/c9be0e931b7930f7d02126d04774d904c381e7d7/skills/supabase-postgres-best-practices",
+    "sha256": "ad65e776f45e761bafc609d3f506c77c1032225aa65e0c4c02f241b8071e5855"
+  },
+  {
+    "name": "vercel-react-best-practices",
+    "source": "vercel-labs/agent-skills",
+    "category": "Frontend",
+    "url": "https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-best-practices",
+    "sha256": "0d00155e1626c715a89a7d006f46b388df2bbe955cf46f67ca05dce49babeec5"
+  },
+  {
+    "name": "vercel-composition-patterns",
+    "source": "vercel-labs/agent-skills",
+    "category": "Frontend",
+    "url": "https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/composition-patterns",
+    "sha256": "bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b"
+  }
+]

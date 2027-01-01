@@ -1,0 +1,124 @@
+/* A connected list of roles. Model settings stay behind each role. */
+.team-dialog .manager-pick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#eef4ff;padding:15px 16px;margin:12px 0;border-radius:14px;overflow:visible}
+.manager-pick #managed-cost{color:#294a8a;font-weight:520}
+.manager-pick #routing-reasons{flex:1 1 100%;min-width:0;color:#274878;font-size:13px}
+#routing-reasons summary{font-weight:600;cursor:pointer}
+#routing-reasons ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,198px),1fr));gap:10px 16px;padding:0;list-style:none;margin:14px 0 3px}
+#routing-reasons li{overflow-wrap:anywhere}
+#routing-reasons small{display:block;color:#465f83;font-size:12px}
+.manager-pick #managed[aria-pressed=true]{background:#1649c3;color:white}
+.manager-pick div{flex:1 1 205px}
+.manager-pick p{color:#495f7f;margin:4px 0 0;font-size:13px}
+.manager-pick #managed{color:#184fc6;background:white;border:1px solid #cadbfb;font-size:14px}
+dialog.skill-dialog{width:min(680px,96vw)}
+.pack-links,.skill-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
+.pack-links a.btn{color:#254997;border:1px solid #dae3ed;background:white;font-size:14px}
+.pack-links a.btn:first-child{background:var(--accent);color:white;border-color:var(--accent)}
+.skill-filter input{flex:1 1 180px}
+.skill-filter select{flex:0 1 145px}
+.skill-filter :is(input,select),#skill-options :is(select,textarea,input[type=file]){width:100%;border:1px solid #d2dce9;border-radius:10px;padding:9px;background:white;min-width:0;max-width:100%;font-size:14px;color:var(--ink)}
+#skill-options textarea{resize:vertical;line-height:1.5}
+#skill-options label:not(.check){display:grid;gap:5px;margin-top:10px;font-size:13px;color:var(--muted);min-width:0;grid-template-columns:minmax(0,1fr)}
+#skill-options{border-top:1px solid var(--line);margin-top:12px}
+#skill-options>summary{display:flex;align-items:center;color:var(--ink);font-size:14px;gap:8px;padding:4px 0}
+#skill-options>summary::after{content:"+";font-weight:600}
+#skill-options[open]>summary::after{content:"−"}
+#guide-state{margin-left:auto;color:#345ba2;overflow-wrap:anywhere}
+#guide-list details{border-top:1px solid var(--line)}
+#guide-list summary{color:var(--ink);font-size:15px;padding:5px 0}
+#guide-list small{display:block;margin:2px 0 0 18px;color:var(--muted)}
+#skill-full,#guide-list pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:var(--rail);color:var(--ink);border-radius:10px;font:14px/1.55 DM,Segoe UI,sans-serif;padding:14px}
+@media(max-width:510px){.pack-links a.btn{padding:7px;font-size:13px;gap:4px}.skill-filter select{flex-grow:1}}
+dialog.team-dialog{width:min(640px,96vw)}
+.team-dialog header{padding-bottom:7px}
+.team-dialog .summary{margin:4px 0 12px;padding:10px 13px}
+.team-dialog .summary summary{color:#365696;margin:5px 0 1px}
+.team-dialog #role-note{margin:0 0 15px;color:#52627b;font-size:14px}
+.team-dialog .presets{display:flex;gap:5px;flex-wrap:nowrap;align-items:stretch;margin:0 0 13px}
+.team-dialog .presets button{padding:9px 12px;gap:6px;font-weight:580;min-height:36px;color:#324665;background:#f0f4f9}
+.team-dialog .presets button:hover{background:var(--wash);color:var(--accent)}
+.team-dialog .presets button[aria-pressed=true]{background:#e5eeff;color:#164fcb;box-shadow:inset 0 0 0 1px #bdd3ff}
+.team-dialog .presets .ico,.team-tools .ico,.team-dialog .remove-member .ico{height:16px;width:16px}
+.team-dialog .presets button:first-child .ico{color:var(--accent)}
+.team-dialog #members{border-block:1px solid var(--line);margin:0}
+.team-dialog .card{margin:0;padding:0;border-radius:0;background:transparent;position:relative}
+.team-dialog .card:not(:last-child):not([open])::before{content:"";position:absolute;top:31px;bottom:-31px;left:23px;border-left:1px solid #ccdbed;pointer-events:none}
+.team-dialog .card+.card::after{content:"";position:absolute;top:0;left:51px;right:6px;border-top:1px solid #edf0f5;pointer-events:none}
+.team-dialog .member-toggle,.team-dialog #advanced>summary{list-style:none;display:flex;align-items:center;gap:10px;color:var(--ink);margin:0;border-radius:10px}
+.team-dialog :is(.member-toggle,#advanced>summary)::-webkit-details-marker{display:none}
+.team-dialog .member-toggle{position:relative;min-height:59px;padding:7px}
+.team-dialog .member-toggle:hover,.team-dialog .card[open]{background:var(--rail);border-radius:10px}
+.member-icon{width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:50%;color:#425877;background:#f0f4f9;border:1px solid #e4ebf4}
+.team-dialog .card:first-child .member-icon{background:var(--accent);border:0;color:white}
+.team-dialog .card[open] .member-icon{color:var(--accent);background:white;border:1px solid #adcaff}
+.team-dialog :is(.member-toggle,#advanced>summary)>.ico:last-child{color:#657590;width:16px;height:16px}
+.team-dialog details[open]>summary>.ico:last-child{transform:rotate(180deg)}
+.team-dialog :is(.member-role,.member-model){min-width:0;overflow-wrap:anywhere}
+.team-dialog .member-role{flex:1.3}
+.team-dialog .member-model{flex:1;text-align:right}
+.team-dialog .member-toggle b{font-size:14px;font-weight:620}
+.team-dialog .member-model b{font-size:13px;font-weight:550}
+.team-dialog .member-toggle small{font-size:12px;line-height:1.4;color:#586a85}
+.team-dialog .member-toggle .danger{color:#b8363b}
+.member-edit{padding:2px 14px 13px 49px}
+.member-options{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.team-dialog .member-options label{display:flex;flex:1;gap:8px;align-items:center;margin:0}
+.member-options select{width:auto}
+.team-dialog .remove-member{padding:7px;font-size:13px;gap:5px;color:#864146}
+.team-dialog .remove-member:hover{background:#fbe7ea}
+.team-dialog .card .row{grid-template-columns:1.2fr 1.4fr .8fr}
+.member-edit label select{margin-top:3px}
+.member-edit input{margin-top:6px}
+.team-dialog .member-status{font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
+.team-tools{display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin:9px -8px 0}
+.team-tools button{font-size:13px;font-weight:570;padding:9px 8px;gap:5px}
+.team-tools #add{color:var(--accent)}
+.team-tools .dialog-link{margin-left:auto;color:#415678}
+.team-dialog #team-size{font-size:12px;margin:0 0 11px}
+.team-dialog #advanced{padding:4px 0 0;border-top:1px solid var(--line)}
+.team-dialog #advanced>summary{padding:9px 1px;gap:7px;font-weight:570}
+.team-dialog #advanced>summary .ico:first-child{width:17px;height:17px;color:#415678}
+.team-dialog #estimate{margin-left:auto;font-weight:470}
+.team-dialog #estimate:not(.danger){color:#52627b}
+.team-dialog #advanced p{margin:4px 0}
+.team-dialog #advanced .limit{font-size:13px;gap:8px}
+.team-dialog #consent{flex:1 1 210px;overflow-wrap:anywhere;line-height:1.45;color:#52627b}
+.team-dialog #apply{font-weight:610}
+.team-dialog footer{gap:7px}
+@media(max-width:560px){
+  .team-dialog .presets{gap:4px}
+  .team-dialog .presets button{font-size:12px;padding:8px;flex:1}
+  .team-dialog .presets .ico{display:none}
+  .team-dialog #role-note{font-size:13px;margin-bottom:11px}
+  .team-dialog .member-toggle{padding:7px 0;display:grid;grid-template-columns:32px minmax(0,1fr) 16px;gap:0 10px}
+  .team-dialog .member-icon{grid-row:1/3}
+  .team-dialog .member-toggle>.ico:last-child{grid-column:3;grid-row:1/3}
+  .team-dialog .card:not(:last-child):not([open])::before{left:16px}
+  .team-dialog .card+.card::after{left:42px}
+  .team-dialog .member-model{text-align:left;grid-column:2}
+  .team-dialog .member-role small{display:none}
+  .team-dialog .card[open] .member-role small{display:block;margin:1px 0 4px}
+  .team-dialog .member-model small{display:inline}
+  .team-dialog .member-model small:not(.danger){white-space:nowrap}
+  .team-dialog .member-model small::before{content:" · "}
+  .team-dialog .member-model b{font-size:12px}
+  .member-edit{padding:4px 9px 11px}
+  .member-options select{max-width:115px}
+  .team-dialog .card .row{grid-template-columns:1fr 1fr}
+  .team-dialog .card .row label:nth-child(2){grid-column:1/-1;grid-row:2}
+  .team-dialog #consent{flex-basis:100%}
+  .team-dialog footer{padding-block:11px}
+  .team-dialog #apply,.team-dialog #back{padding:10px 11px;font-size:13px}
+}
+@media(max-width:360px){
+  .team-dialog .member-model small:not(.danger){display:block}
+  .team-dialog .member-model small:not(.danger)::before{content:""}
+  .team-dialog .member-options label{display:block}
+  .member-options select{display:block}
+  .team-dialog .team-tools button{padding:7px 5px}
+  .team-dialog .team-tools .dialog-link{margin-left:0}
+  .team-dialog .team-tools{margin-inline:-4px}
+  .team-dialog #apply .ico{display:none}
+  .team-dialog footer{gap:5px}
+  .team-dialog #apply,.team-dialog #back{font-size:12px;padding:10px 8px}
+}

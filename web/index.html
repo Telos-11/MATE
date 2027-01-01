@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MATE</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/main.css">
+<link rel="stylesheet" href="/assets/downloads.css">
+<link rel="stylesheet" href="/assets/team.css">
+<link rel="stylesheet" href="/assets/studio.css">
+<script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+<div id="shell">
+<aside id="rail">
+ <header><img src="/assets/mark.svg" width="34" alt="">MATE<button data-do="rail" class="icon" aria-label="Collapse sidebar"><i data-i="panel-left"></i></button></header>
+ <nav>
+ <button data-do="new" class="new"><i data-i="square-pen"></i>New chat<kbd>Ctrl Shift O</kbd></button>
+ <button data-do="search"><i data-i="search"></i>Search chats<kbd>Ctrl K</kbd></button>
+ <button data-do="library"><i data-i="files"></i>My files</button>
+ <button data-do="skills"><i data-i="book-open"></i>Skills</button>
+ </nav>
+ <h3>Recent</h3><div id="recent"></div>
+ <footer>
+ <button data-do="connections"><i data-i="plug"></i>Connections<span id="linked"></span></button>
+ <button data-do="team"><i data-i="users-round"></i>My team</button>
+ <button data-do="settings" id="account"><span class="local-mark"><i data-i="monitor"></i></span><span>Local workspace<small>On this computer</small></span><i data-i="settings-2"></i></button>
+ </footer>
+</aside>
+<button id="shade" data-do="rail" aria-label="Close navigation"></button>
+<main>
+<header class="top">
+ <button data-do="rail" class="icon expand" aria-label="Show sidebar"><i data-i="panel-left"></i></button>
+ <span id="title">New chat</span>
+ <button data-do="team" id="roster" title="Configure team"></button>
+ <button data-do="delete" class="icon" aria-label="Delete this chat" id="delete" hidden><i data-i="trash-2"></i></button>
+</header>
+<section id="scroll">
+ <div id="messages"></div>
+ <div id="welcome">
+ <img src="/assets/flight.svg" alt="" width="260" height="111">
+ <h1>What can we build together?</h1>
+ <p>Describe your idea. Review the team. Try the result.</p>
+ </div>
+</section>
+<div id="bottom">
+ <form id="composer">
+ <textarea id="prompt" rows="2" maxlength="12000" placeholder="Ask anything, or describe what you want to build…" aria-label="Message MATE"></textarea>
+ <div class="actions">
+ <button id="mode" type="button" data-do="mode"></button>
+ <button type="button" data-do="team" id="choose"></button>
+ <span id="budget"></span>
+ <button type="submit" id="send" title="Review and send" aria-label="Review and send"><i data-i="arrow-up"></i></button>
+ </div>
+ </form>
+ <div id="starters">
+ <button data-example="build"><i data-i="panels-top-left"></i>Design a website</button>
+ <button data-example="app"><i data-i="database"></i>Build an app</button>
+ <button data-example="ask"><i data-i="compass"></i>Explore an idea</button>
+ <button data-example="code"><i data-i="code-xml"></i>Write code</button>
+ </div>
+ <p id="notice"></p>
+</div>
+<footer id="privacy"><i data-i="lock-keyhole"></i><span>Your chats stay on this PC. Choose what to share before each run.</span></footer>
+</main>
+</div>
+<dialog id="dialog"><div id="dialog-inner"></div></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
