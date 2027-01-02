@@ -1,0 +1,29 @@
+MATE for Windows
+================
+
+Extract the whole ZIP to a writable folder. Start MATE.exe as a normal user.
+The app opens in your browser and runs on this PC. Reopen MATE.exe to reconnect.
+For a second browser, run Pair browser.cmd and enter the code on this PC.
+
+Choose Connections to check installed tools. To work locally, install Ollama
+and a local model, then choose that model under My team. Model weights,
+provider accounts and API credits are separate. Online requests can cost money.
+Check the recipients and request limit before approving a run.
+
+Try a website first. Ask for a packing checklist with a live counter, then
+open Preview and check the result. A website needs no Docker server.
+Use Chromium, Edge or Chrome for browser checks. Custom SQL and backend tests
+need Docker Desktop in Linux container mode and the pinned image described at
+https://github.com/Telos-11/MATE/blob/v1.9.1/docs/verification.md
+
+Read the recorded checks. UNVERIFIED means evidence is missing. Review
+downloaded code before running it. Keep the service on loopback.
+
+The Home folder beside the app stores chats and files in a local SQLite
+database. Keep it private. Quit MATE before copying Home for a backup.
+For the first run, use a fresh folder to avoid opening a previous workspace.
+This build is unsigned. Compare the ZIP's SHA-256 with the GitHub release.
+If Windows blocks the app, use the source instructions or contact the maintainer.
+
+Source, setup and limitations
+https://github.com/Telos-11/MATE

@@ -17,6 +17,7 @@ from pydantic import Field, ValidationError
 from starlette.staticfiles import StaticFiles
 
 from . import (
+    __version__,
     artifact,
     browsercheck,
     manager,
@@ -252,7 +253,7 @@ def make_app(home, tools, url, port, access):
 
     @app.get("/health")
     async def health():
-        return {"app": "MATE Core", "version": "1.9.0"}
+        return {"app": "MATE Core", "version": __version__}
 
     @app.post("/launch")
     async def launch(req: Request):
