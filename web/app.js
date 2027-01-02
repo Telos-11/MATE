@@ -202,7 +202,7 @@ function controls(t){
   const preview=hasPreview(t.request.mode)
   return '<div class="bundle">'+ico("folder-open")+'<div><b>'+formatName(t.request.mode)+'</b><small>'+t.files.length+' source file'+(t.files.length===1?"":"s")+(t.request.mode==="app"?" + SQLite server":"")+'</small></div><button class="secondary" data-view="'+t.id+'">'+ico(preview?"eye":"files")+(preview?"Preview":"View files")+'</button><a class="btn primary" href="/api/runs/'+t.id+'/download" download>'+ico("download")+'Download</a></div>'
 }
-function verificationReport(v,label){
+function verificationReport(v,label,mode){
   const state=["PASSED","FAILED","UNVERIFIED"].includes(v?.status)?v.status:"UNVERIFIED"
   const names={files:"Files",source:"Source",browser:"Browser",backend:"Backend",sql:"SQL",runtime:"Execution"}
   const details=Object.entries(v?.checks||{}).map(([key,value])=>esc(names[key]||key)+" · "+esc(value))
@@ -210,6 +210,7 @@ function verificationReport(v,label){
   return '<section class="verification" aria-label="'+esc(label)+'"><strong'+(state==="FAILED"?' class="danger"':"")+'>'+esc(label)+' · '+state+'</strong>'+
     (details.length?'<div><small>'+details.join(" &nbsp; / &nbsp; ")+'</small></div>':"")+
     reasons.map(text=>'<div>'+esc(text)+'</div>').join("")+
+    (mode==="build"?'<div class="visual-review">This verdict covers the listed checks only. Compare the layout and visual style with your brief.</div>':"")+
     (v?.checks?.sql==="UNVERIFIED"?'<div>Start Docker Desktop in Linux container mode. Check the pinned Python image in the README, then select Test in Docker.</div>':"")+'</section>'
 }
 function browserReport(b,key,expanded=false,overall){
@@ -220,7 +221,7 @@ function browserReport(b,key,expanded=false,overall){
   const checks=Array.isArray(b.checks)?b.checks:[], issues=Array.isArray(b.issues)?b.issues:[]
   const results=items=>items.map(item=>'<li>'+esc(item)+'</li>').join("")
   return '<details class="browser-report '+(onlySteps?"observations":status)+'" data-run="'+esc(key)+'" '+(expanded?"open":"")+'><summary>'+headline+
-    (checks.length?" · "+checks.length+" steps":"")+'</summary>'+
+    (checks.length?" · "+checks.length+(checks.length===1?" step":" steps"):"")+'</summary>'+
     (issues.length?'<ul class="issues">'+results(issues)+'</ul>':"")+
     (checks.length?'<ul>'+results(checks)+'</ul>':"")+
     '<small>Checks use a separate browser and temporary data. Only the steps shown here were tested.</small></details>'
@@ -243,7 +244,7 @@ function managerOutcome(t){
 }
 function reviewedAnswer(t,open){
   const r=t.review
-  const verdict=t.files?.length?verificationReport(t.verification,"Original build"):""
+  const verdict=t.files?.length?verificationReport(t.verification,"Original build",t.request.mode):""
   if(!r)return prose(t.answer)+verdict
   const browser=browserReport(r.browser,t.id+"-browser",open.has(t.id+"-browser"),t.verification?.status)
   if(!r.scores)return prose(r.answer||t.answer)+verdict+'<section class="review">'+browser+
@@ -321,7 +322,7 @@ function recovery(t){
   const when=t.resume_at?" MATE will continue automatically after "+new Date(t.resume_at*1000).toLocaleString()+" while open.":""
   const label=t.retry_online?"Approve one more Codex attempt"+(t.extra?" (+"+t.extra+" to budget)":""):t.extra?"Approve "+t.extra+" more "+(t.extra===1?"call":"calls")+" and continue":"Continue"
   return '<section class="review" role="status"><strong>Paused · '+t.saved_steps+' completed '+(t.saved_steps===1?"step":"steps")+' saved</strong><p>'+esc(t.error+when)+'</p>'+
-    (t.verification?verificationReport(t.verification,"Saved work"):"")+
+    (t.verification?verificationReport(t.verification,"Saved work",t.request.mode):"")+
     (t.repair_files?.length?'<p>A saved draft failed Python checks. Continuing authorizes a replacement for <b>'+esc(t.repair_files.join(", "))+'</b>. Other valid files stay saved.</p>':'')+
     (t.file_count?'<p>MATE has split the larger assignments into '+t.file_count+' files. Each file is saved separately. The final review is included in the total.</p>':'')+
     (t.can_resume?'<button class="primary" data-resume="'+t.id+'">'+esc(label)+'</button>':'<p>This plan needs '+(t.budget+t.extra)+' requests. The maximum is 18.</p>')+
@@ -419,7 +420,7 @@ async function viewer(id){
       const warnings=(status.source_issues||[]).filter(text=>!status.verification?.reasons?.includes(text))
       const notice=warnings.length?'<strong class="danger">Review before using real data</strong><ul class="issues">'+warnings.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':""
       const backend=status.backend_checks?.length?'<details><summary>Backend checks</summary><ul>'+status.backend_checks.map(text=>'<li>'+esc(text)+'</li>').join("")+'</ul></details>':""
-      result.innerHTML=verificationReport(status.verification,"Retest")+notice+backend+
+      result.innerHTML=verificationReport(status.verification,"Retest",data.mode)+notice+backend+
         browserReport(status.browser||status,"retest",true,status.verification?.status)+"<small>Your project and original review are unchanged.</small>"
     }catch(e){result.textContent=e.message}
     finally{button.disabled=false}

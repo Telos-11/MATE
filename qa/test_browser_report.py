@@ -318,6 +318,42 @@ def test_sql_retest_never_shows_a_green_browser_headline(mate, rejected):
     assert not mate.runs and not mate.checks
 
 
+@pytest.mark.parametrize("mode", ["build", "app"])
+def test_only_websites_explain_visual_review_on_build_and_retest(mate, mode):
+    page, rid = open_chat(mate, codex=False, mode=mode, verification=VERIFIED)
+    page.set_viewport_size({"width": 320, "height": 720})
+    saved = page.locator(".answer .verification")
+    expect(saved).to_contain_text("Original build · PASSED")
+    expect(page.locator(".browser-report summary")).to_have_text(
+        "Browser checks passed · 1 step"
+    )
+    note = "Compare the layout and visual style with your brief."
+
+    def check_scope(panel):
+        if mode == "build":
+            expect(panel.get_by_text(note, exact=False)).to_be_visible()
+            assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        else:
+            expect(panel).not_to_contain_text(note)
+
+    check_scope(saved)
+    failure = {
+        "status": "FAILED",
+        "checks": {"source": "PASSED", "browser": "FAILED"},
+        "reasons": ["The browser detected a problem."],
+    }
+    reply = {"verification": failure, "browser": evidence("failed")}
+    page.route(preview(page, rid, mode), lambda route: route.fulfill(json=reply))
+    page.locator("#recheck").press("Enter")
+    retest = page.locator("#recheck-result .verification")
+    expect(retest).to_contain_text("Retest · FAILED")
+    expect(retest).to_contain_text(failure["reasons"][0])
+    check_scope(retest)
+    page.keyboard.press("Escape")
+    expect(saved).to_contain_text("Original build · PASSED")
+    assert not mate.runs and not mate.checks
+
+
 def test_completed_website_verdict_stays_separate_from_the_score(mate):
     page, _ = open_chat(mate, mode="build", verification=VERIFIED)
     expect(page.locator(".answer .verification")).to_contain_text(
