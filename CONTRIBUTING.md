@@ -1,8 +1,8 @@
 # Working on MATE
 
-You can get started by watching [the recorded demo](https://telos-11.github.io/MATE/#demo). Compare the requested layout with the result and [suggest a missing check](https://github.com/Telos-11/MATE/issues/1). Say whether you reviewed the recording or tested the app yourself.
+You can get started by watching [the recorded demo](https://telos-11.github.io/MATE/#demo). Compare the requested layout with the result and [suggest a missing check](https://github.com/Telos-11/MATE/discussions/4). Say whether you reviewed the recording or tested the app yourself.
 
-For code changes, pick an [open starter issue](https://github.com/Telos-11/MATE/labels/good%20first%20issue), check the conversation for work in progress and fork the repository. Keep the change on a branch in your fork. Link the issue in your pull request and explain how you checked the result. No paid provider account is needed for the starter tasks.
+For code changes, check [open issues](https://github.com/Telos-11/MATE/issues) for work in progress or try one of the [first contributions](#useful-first-contributions) below. Keep the change on a branch in your fork. Link any related issue in your pull request and explain how you checked the result.
 
 Use Windows x64 and a fresh checkout. A separate data directory prevents a development launch from opening your normal workspace.
 
@@ -24,7 +24,13 @@ Run a focused check first. The following selection exercises verdicts, SQLite re
 & $python -B -m pytest -p no:cacheprovider -q -ra tests/test_verification.py tests/test_batch_repair.py tests/test_backup.py
 ```
 
-The [Windows workflow](.github/workflows/windows-checks.yml) runs these three modules on pull requests. It covers verdicts, recovery and the repair budget. It does not run the browser or Docker suites. If your contribution needs those checks and you cannot run them, describe the gap in your pull request.
+The [Windows workflow](.github/workflows/windows-checks.yml) runs these three modules and the browser report checks on pull requests. Reproduce the browser checks locally with Chromium installed.
+
+```powershell
+& $python -B -m pytest -p no:cacheprovider -q -ra qa/test_browser_report.py
+```
+
+If a change needs other checks you cannot run, such as the Docker suite, describe the gap in your pull request.
 
 Run both test directories before merging. The default pytest configuration discovers only `tests`. Passing `qa` explicitly includes the browser cases.
 
@@ -50,6 +56,15 @@ Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $out "MATE.exe")
 Distribute the whole folder, including the license and dependency notices. Test a copy in a writable directory with a separate `MATE_CORE_HOME`. Starting the app creates private state. Never package a directory after launching from it with the default settings.
 
 ## Useful first contributions
+
+You can work on the [report test](tests/test_verification.py) without a GPU, browser, Docker or model account. The first command reads the real [Field Kit report](docs/examples/field-kit-report.json). It checks both the recorded result and an in-memory copy with a missing screen width.
+
+```powershell
+& $python -B -m pytest -q tests/test_verification.py -k field_kit
+& $python -B -m pytest -q qa/test_browser_report.py -k only_websites
+```
+
+The second command needs Chromium. It checks both website and records-app results on a 320-pixel screen, including keyboard retests.
 
 - Run the [two-model example](docs/demo.md) on a different Windows setup. Report a reproducible difference in a specific check, with the model tags, browser and build version.
 - Pick a keyboard workflow such as opening a saved version and returning to the composer. If focus gets lost, add a failing browser case under `qa` that needs no provider account.

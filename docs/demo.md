@@ -46,4 +46,4 @@ The generated heading says “Essential Gear Checklist.” The page omitted the 
 
 This example is a website. It does not exercise a Python backend, SQL storage, subscription billing or hosted providers. See the [Windows verification record](verification.md) and [ten-brief comparison](experiment.md) for separate evidence.
 
-What would you want checked before you used the output? [Share one suggestion on GitHub](https://github.com/Telos-11/MATE/issues/1) or [try a starter task](https://github.com/Telos-11/MATE/labels/good%20first%20issue).
+What would you want checked before you used the output? [Share one suggestion on GitHub](https://github.com/Telos-11/MATE/discussions/4) or [run the report tests](../CONTRIBUTING.md#useful-first-contributions).

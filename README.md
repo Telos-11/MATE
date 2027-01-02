@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-Windows-x64.zip"><strong>Download for Windows x64</strong></a> ·
   <a href="https://telos-11.github.io/MATE/#demo"><strong>Watch in your browser</strong></a> ·
-  <a href="https://github.com/Telos-11/MATE/contribute">Starter issues</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="docs/verification.md">Test results</a> ·
   <a href="docs/experiment.md">Model comparison</a> ·
   <a href="LICENSE">MIT license</a>
@@ -13,7 +13,7 @@
 
 [![Windows checks](https://github.com/Telos-11/MATE/actions/workflows/windows-checks.yml/badge.svg?branch=main)](https://github.com/Telos-11/MATE/actions/workflows/windows-checks.yml)
 
-**What can a passing check miss?** Qwen planned and built a packing checklist. Gemma advised on design. The counter worked, but the two-column layout was missing. [Explore the actual run](https://telos-11.github.io/MATE/) and [suggest one more check](https://github.com/Telos-11/MATE/issues/1). You can review it without installing anything.
+**What can a passing check miss?** Qwen planned and built a packing checklist. Gemma advised on design. The counter worked, but the two-column layout was missing. [Explore the actual run](https://telos-11.github.io/MATE/) and [suggest one more check](https://github.com/Telos-11/MATE/discussions/4). You can review it without installing anything.
 
 [![Qwen assigns the layout to Gemma in a real MATE run](docs/images/field-kit.png)](https://telos-11.github.io/MATE/#demo)
 
@@ -93,11 +93,11 @@ Read the [data and execution boundaries](SECURITY.md) before running generated c
 
 | If you like | Start here |
 | --- | --- |
-| Trying software | [Tell us which check would help you use the result](https://github.com/Telos-11/MATE/issues/1). Feedback on the recording alone is welcome. |
-| JavaScript and accessibility | [Explain the limits of a website verdict](https://github.com/Telos-11/MATE/issues/2) in the interface. |
-| Python and testing | [Test a real build report against the verdict rules](https://github.com/Telos-11/MATE/issues/3). No model, browser or GPU required. |
+| Trying software | [Suggest a check for the demo](https://github.com/Telos-11/MATE/discussions/4). Feedback on the recording alone is welcome. |
+| JavaScript and accessibility | [Explore the browser tests](qa/test_browser_report.py) and try a keyboard or narrow-screen scenario. |
+| Python and testing | [Run the Field Kit report test](tests/test_verification.py) and try removing another required observation. No model, browser or GPU required. |
 
-Browse [all open starter issues](https://github.com/Telos-11/MATE/labels/good%20first%20issue) and check for existing work before beginning a change.
+Browse [open issues](https://github.com/Telos-11/MATE/issues) or [discuss a new idea](https://github.com/Telos-11/MATE/discussions) before beginning a larger change.
 
 Install `dev-requirements.txt` and follow the [test guide](CONTRIBUTING.md). The [verification record](docs/verification.md) explains what the suite covers. A separate [ten-brief experiment](docs/experiment.md) measured whether starting locally saved enough online tokens to justify the extra time.
 
