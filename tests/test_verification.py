@@ -1,10 +1,40 @@
 """A saved step, score or browser headline is never a complete verification."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from mate import verification
 
 SOURCE_OK = ("PASSED", None)
+
+
+def test_field_kit_report_needs_every_recorded_viewport():
+    fixture = (
+        Path(__file__).resolve().parents[1] / "docs/examples/field-kit-report.json"
+    )
+    report = json.loads(fixture.read_text(encoding="utf-8"))
+
+    def verdict(runtime):
+        return verification.original(
+            report["mode"],
+            runtime,
+            report["source_checks"],
+            report["matches_review"],
+            report.get("public_checks"),
+        )
+
+    runtime = report["runtime"]
+    assert verdict(runtime) == report["verification"]
+    assert report["verification"]["status"] == "PASSED"
+    # Keep the positive headline and step text, but omit the narrow viewport.
+    incomplete = {**runtime, "widths": runtime["widths"].copy()}
+    incomplete["widths"].remove(320)
+    result = verdict(incomplete)
+    assert result["status"] == "UNVERIFIED"
+    assert result["checks"] == {"source": "PASSED", "browser": "UNVERIFIED"}
+    assert result["missing"] == ["browser"]
 
 
 def rendered():
