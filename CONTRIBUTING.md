@@ -1,5 +1,9 @@
 # Working on MATE
 
+You can get started by watching [the recorded demo](https://telos-11.github.io/MATE/#demo). Compare the requested layout with the result and [suggest a missing check](https://github.com/Telos-11/MATE/issues/1). Say whether you reviewed the recording or tested the app yourself.
+
+For code changes, pick an [open starter issue](https://github.com/Telos-11/MATE/labels/good%20first%20issue), check the conversation for work in progress and fork the repository. Keep the change on a branch in your fork. Link the issue in your pull request and explain how you checked the result. No paid provider account is needed for the starter tasks.
+
 Use Windows x64 and a fresh checkout. A separate data directory prevents a development launch from opening your normal workspace.
 
 ```powershell
@@ -10,7 +14,7 @@ $python = ".\.venv\Scripts\python.exe"
 $env:MATE_CORE_HOME = Join-Path $PWD ".mate-dev"
 ```
 
-For custom SQL and backend tests, [prepare Docker Desktop and the pinned image](docs/verification.md#prepare-the-runner). Node.js is used for JavaScript syntax checks when available.
+For Python-only verification tests, skip the Chromium download. For custom SQL and backend tests, [prepare Docker Desktop and the pinned image](docs/verification.md#prepare-the-runner). Node.js is used for JavaScript syntax checks when available.
 
 ## Test a change
 
@@ -19,6 +23,8 @@ Run a focused check first. The following selection exercises verdicts, SQLite re
 ```powershell
 & $python -B -m pytest -p no:cacheprovider -q -ra tests/test_verification.py tests/test_batch_repair.py tests/test_backup.py
 ```
+
+The [Windows workflow](.github/workflows/windows-checks.yml) runs these three modules on pull requests. It covers verdicts, recovery and the repair budget. It does not run the browser or Docker suites. If your contribution needs those checks and you cannot run them, describe the gap in your pull request.
 
 Run both test directories before merging. The default pytest configuration discovers only `tests`. Passing `qa` explicitly includes the browser cases.
 

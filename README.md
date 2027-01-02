@@ -1,16 +1,21 @@
 <p align="center"><img src="web/mark.svg" width="58" alt=""></p>
 <h1 align="center">MATE</h1>
-<p align="center">Build small apps with local and online models. See which checks ran before you use the result.</p>
+<p align="center">A Windows app that coordinates local Ollama models and optional online tools to build and test small apps.</p>
 
 <p align="center">
   <a href="https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-Windows-x64.zip"><strong>Download for Windows x64</strong></a> ·
-  <a href="docs/demo.md">Demo and report</a> ·
+  <a href="https://telos-11.github.io/MATE/#demo"><strong>Watch in your browser</strong></a> ·
+  <a href="https://github.com/Telos-11/MATE/contribute">Starter issues</a> ·
   <a href="docs/verification.md">Test results</a> ·
   <a href="docs/experiment.md">Model comparison</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
 
-![MATE on Windows with an unsent request for an equipment loan tracker](docs/images/workspace.png)
+[![Windows checks](https://github.com/Telos-11/MATE/actions/workflows/windows-checks.yml/badge.svg?branch=main)](https://github.com/Telos-11/MATE/actions/workflows/windows-checks.yml)
+
+**What can a passing check miss?** Qwen planned and built a packing checklist. Gemma advised on design. The counter worked, but the two-column layout was missing. [Explore the actual run](https://telos-11.github.io/MATE/) and [suggest one more check](https://github.com/Telos-11/MATE/issues/1). You can review it without installing anything.
+
+[![Qwen assigns the layout to Gemma in a real MATE run](docs/images/field-kit.png)](https://telos-11.github.io/MATE/#demo)
 
 MATE is a single-user Windows application. A Python process serves the interface on loopback, stores chats and versions in SQLite, and coordinates the tools you choose. You can inspect the proposed team, the request limit and the files a repair would share.
 
@@ -83,6 +88,16 @@ The portable app creates `Home` beside the executable. The source launcher creat
 Read the [data and execution boundaries](SECURITY.md) before running generated code or enabling native tools.
 
 ## Development
+
+### Your first contribution
+
+| If you like | Start here |
+| --- | --- |
+| Trying software | [Tell us which check would help you use the result](https://github.com/Telos-11/MATE/issues/1). Feedback on the recording alone is welcome. |
+| JavaScript and accessibility | [Explain the limits of a website verdict](https://github.com/Telos-11/MATE/issues/2) in the interface. |
+| Python and testing | [Test a real build report against the verdict rules](https://github.com/Telos-11/MATE/issues/3). No model, browser or GPU required. |
+
+Browse [all open starter issues](https://github.com/Telos-11/MATE/labels/good%20first%20issue) and check for existing work before beginning a change.
 
 Install `dev-requirements.txt` and follow the [test guide](CONTRIBUTING.md). The [verification record](docs/verification.md) explains what the suite covers. A separate [ten-brief experiment](docs/experiment.md) measured whether starting locally saved enough online tokens to justify the extra time.
 

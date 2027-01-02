@@ -1,6 +1,6 @@
 # One brief, two local models
 
-[Download the captioned demo (MP4)](https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-demo.mp4) · [Get the Windows build](https://github.com/Telos-11/MATE/releases/tag/v1.9.1) · [Read the recorded report](examples/field-kit-report.json)
+[Watch in your browser](https://telos-11.github.io/MATE/#demo) · [Download the MP4](https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-demo.mp4) · [Get the Windows build](https://github.com/Telos-11/MATE/releases/tag/v1.9.1) · [Read the recorded report](examples/field-kit-report.json)
 
 MATE built a single-page packing checklist for a photographer. The recording shows a real run of the portable executable on Windows 11 with an empty app profile. The footage shortens typing and waiting time. The model output is unchanged.
 
@@ -45,3 +45,5 @@ The recording measured about **7 min 50 s** from approval to the result, includi
 The generated heading says “Essential Gear Checklist.” The page omitted the requested two-column arrangement and most of the cream and forest-green palette. The recording shows the unchanged result. A reviewer still needs to decide whether it meets the visual brief. The verdict covers the specific automated checks listed in the report.
 
 This example is a website. It does not exercise a Python backend, SQL storage, subscription billing or hosted providers. See the [Windows verification record](verification.md) and [ten-brief comparison](experiment.md) for separate evidence.
+
+What would you want checked before you used the output? [Share one suggestion on GitHub](https://github.com/Telos-11/MATE/issues/1) or [try a starter task](https://github.com/Telos-11/MATE/labels/good%20first%20issue).
