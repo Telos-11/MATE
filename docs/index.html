@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MATE for Windows · Build small apps with local AI</title>
+  <meta name="description" content="Give Qwen and Gemma one brief in MATE, an open-source Windows app for coordinating local Ollama models. Watch a recorded run and inspect its actual test report.">
+  <meta name="theme-color" content="#f6faff">
+  <link rel="canonical" href="https://telos-11.github.io/MATE/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://telos-11.github.io/MATE/">
+  <meta property="og:title" content="MATE · Two models, one brief">
+  <meta property="og:description" content="Watch Qwen and Gemma build a packing checklist on Windows. See which checks passed and where the result fell short.">
+  <meta property="og:image" content="https://telos-11.github.io/MATE/site/share.png">
+  <meta property="og:image:alt" content="MATE for Windows. Two models, one brief.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site/style.css">
+  <script defer src="site/demo.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to the demo introduction</a>
+<div class="sky">
+  <header class="wrap">
+    <a href="./" class="brand"><img alt="" src="site/mark.svg" width="38" height="38">MATE</a>
+    <nav aria-label="On this page">
+      <a href="#demo">Demo</a><a href="#report">Run report</a><a href="#contribute">Contribute</a>
+    </nav>
+    <a class="github" href="https://github.com/Telos-11/MATE"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.57.11.78-.24.78-.55v-2.17c-3.2.69-3.88-1.37-3.88-1.37-.52-1.32-1.28-1.67-1.28-1.67-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.95.11-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.25.45-2.29 1.19-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.19 1.85 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.42.36.78 1.06.78 2.14v3.18c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .7Z"/></svg>GitHub</a>
+  </header>
+  <div id="main">
+  <section class="hero wrap" aria-labelledby="headline">
+    <div class="pitch">
+      <h1 id="headline">Two models.<br>One brief.</h1>
+      <p>Build small apps with local AI on Windows. MATE gives each model a job, combines the work and shows you exactly what it checked.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-Windows-x64.zip"><svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M1 3.6 8.5 2.5V9H1Zm8.5-1.3L19 1v8H9.5ZM1 10h7.5v6.6L1 15.5Zm8.5 0H19v9l-9.5-1.4Z"/></svg>Download for Windows</a>
+        <a href="#demo" class="watch" id="watch"><svg viewBox="0 0 24 24" height="21" width="21" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M10 7.5 17 12l-7 4.5Z" fill="currentColor"/></svg>Watch 64s demo</a>
+      </div>
+      <small>v1.9.1 · x64 · Unsigned ZIP &nbsp; <a href="https://github.com/Telos-11/MATE/releases/tag/v1.9.1">Setup and checksums</a></small>
+    </div>
+    <div class="map" role="group" aria-label="Jump to a role in the recorded demo">
+      <svg class="route" aria-hidden="true" viewBox="0 0 600 470"><path d="M-5 345 C 100 379 220 256 145 224 C 60 188 77 348 218 358 S 509 274 416 186" stroke="#6091df" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 9"/></svg>
+      <img class="bird" src="site/flight.svg" alt="" width="300" height="125">
+      <a class="waypoint start" href="#demo" data-time="17"><b>Qwen</b> plans</a>
+      <a class="waypoint middle" href="#demo" data-time="22.1"><b>Gemma</b> advises</a>
+      <a class="waypoint last" href="#demo" data-time="26.7"><b>Qwen</b> builds</a>
+    </div>
+  </section>
+  </div>
+</div>
+
+<main>
+<section id="demo" class="demo wrap" aria-labelledby="demo-heading">
+  <div class="player">
+    <video id="recording" controls playsinline preload="metadata" poster="images/field-kit.png" width="1600" height="1000" aria-label="Captioned recording of the Field Kit website build" aria-describedby="transcript">
+      <source src="site/demo.mp4" type="video/mp4">
+      <a href="https://github.com/Telos-11/MATE/releases/download/v1.9.1/MATE-1.9.1-demo.mp4">Download the MP4 recording</a>
+    </video>
+    <p id="transcript">Recorded on Windows 11. Waits shortened. <a href="https://github.com/Telos-11/MATE/blob/main/docs/demo.md">Read the walkthrough</a></p>
+  </div>
+  <div class="chapters">
+    <h2 id="demo-heading">Inside a real build</h2>
+    <p>A photographer needs a packing checklist. Watch two local Ollama models take turns, then inspect the result yourself.</p>
+    <div id="chapters" hidden>
+        <button data-time="4.5"><span>Review the brief and call limit</span><time datetime="PT4S">0:04</time></button>
+        <button data-time="16.9"><span>Follow Qwen and Gemma</span><time datetime="PT17S">0:17</time></button>
+        <button data-time="32.1"><span>Inspect the checks</span><time datetime="PT32S">0:32</time></button>
+        <button data-time="40.2"><span>Try the checklist and retest</span><time datetime="PT40S">0:40</time></button>
+        <button data-time="54.9"><span>See what the checks missed</span><time datetime="PT55S">0:55</time></button>
+    </div>
+    <p class="fine"><a href="site/demo.mp4" download="MATE-1.9.1-demo.mp4">Save the video</a> · 1.5 MB, captioned, silent</p>
+  </div>
+</section>
+
+<section id="report" class="report" aria-labelledby="report-heading">
+  <div class="wrap evidence">
+    <div>
+      <h2 id="report-heading">Would you ship it?</h2>
+      <p>The checklist counted five items and reset correctly. The brief also asked for two columns and a cream and green palette. The page missed both.</p>
+      <p>What would you want MATE to check next? You can weigh in after watching the demo, even without a Windows PC.</p>
+      <a class="button" href="https://github.com/Telos-11/MATE/issues/1">Suggest a check on GitHub</a>
+    </div>
+    <article aria-label="Evidence from the recorded Field Kit report">
+      <h3>Field Kit <span>Website</span></h3>
+      <dl>
+        <div><dt>Local requests</dt><dd>Qwen 2 &nbsp;·&nbsp; Gemma 1</dd></div>
+        <div><dt>Online requests</dt><dd>0</dd></div>
+        <div><dt>Approval to result</dt><dd>7 min 50 s</dd></div>
+      </dl>
+      <details open><summary>Source checks <strong>Passed</strong></summary><p>File paths and size, HTML structure and JavaScript syntax.</p></details>
+      <details><summary>Browser checks <strong>Passed</strong></summary><p>No overflow at 320, 390 or 1280 pixels. No uncaught JavaScript errors observed.</p></details>
+      <details><summary>Design review <strong class="manual">Missed brief</strong></summary><p>Human observation after the run. The automated report covers a narrower set of checks.</p></details>
+      <a href="examples/field-kit-report.json">Open original JSON report</a>
+    </article>
+  </div>
+</section>
+
+<section class="wrap join" id="contribute" aria-labelledby="join-heading">
+  <div>
+    <h2 id="join-heading">Help test MATE</h2>
+    <p>Start with a report, a browser test or your own Windows setup. All three paths can work without a paid AI account.</p>
+    <a href="https://github.com/Telos-11/MATE/blob/main/CONTRIBUTING.md">Contributor guide</a>
+  </div>
+  <div class="jobs">
+    <a href="https://github.com/Telos-11/MATE/issues/3">Test the report with Python <span>Issue #3 ↗</span></a>
+    <a href="https://github.com/Telos-11/MATE/issues/2">Clarify the website verdict <span>Issue #2 ↗</span></a>
+    <a href="https://github.com/Telos-11/MATE/blob/main/docs/demo.md#try-the-same-brief">Repeat the local build <span>Windows ↗</span></a>
+  </div>
+</section>
+</main>
+<footer class="wrap">
+  <a class="brand" href="./"><img src="site/mark.svg" alt="" width="28" height="28">MATE</a>
+  <a href="https://github.com/Telos-11/MATE/blob/main/docs/experiment.md">Benchmark</a>
+  <a href="https://github.com/Telos-11/MATE/blob/main/SECURITY.md">Privacy &amp; safety</a>
+  <a href="https://github.com/Telos-11/MATE/blob/main/LICENSE">MIT license</a>
+</footer>
+</body>
+</html>

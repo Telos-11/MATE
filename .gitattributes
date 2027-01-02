@@ -4,5 +4,7 @@
 *.ico binary
 *.woff2 binary
 *.png binary
+*.mp4 binary
+*.gif binary
 library/** linguist-vendored
 licenses/** linguist-vendored
