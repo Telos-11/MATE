@@ -31,7 +31,7 @@ Select **Test in Docker** on an eligible custom project to recheck the saved fil
 
 ## Windows test record
 
-The development source passed **692 tests** on Windows with Python 3.14.4 and pytest 9.2.0. The run took 386.86 seconds. There were 616 cases under `tests` and 76 under `qa`, with zero failures and zero skips. The 49 focused checks also ran separately and are included in the total.
+The **1.9.1** source passed **696 tests** on Windows 11 x64 with Python 3.14.4 and pytest 9.2.0. The final run took 478.30 seconds. There were 620 cases under `tests` and 76 under `qa`, with zero failures and zero skips. The previous development run had 692 cases. The four additions check release metadata, the sign-in boundary, malformed versions and packaged notices.
 
 | Boundary | What was exercised |
 | --- | --- |
@@ -40,6 +40,18 @@ The development source passed **692 tests** on Windows with Python 3.14.4 and py
 | [Restore](../tests/test_backup.py) | Restored saved reviews, request counts and attempt markers in a disposable database. |
 | [Report parity](../qa/test_browser_report.py) | Checked the browser interface, approval states and report evidence. |
 | [Retesting](../tests/test_browser_retest.py) | Checked prior evidence, missing infrastructure and failures when the page alone still works. |
+| [Saved local builds](../tests/test_core.py) | Confirmed that websites and records apps retain structured source checks and fingerprints for the exported files. |
+| [Windows packaging](../tests/test_windows_release.py) | Matched the version resource to the Python package and exercised notice collection on Windows. |
+
+## What the packaged app did
+
+I extracted the portable ZIP to a new directory, verified the files against the package and launched the executable with a disposable profile. The version resource and health endpoint both showed 1.9.1. The app refused an unpaired request for chat history, accepted a paired browser and reused the running instance on a second launch.
+
+An earlier candidate ran the website source checks but stored only their text summary. Its downloadable report correctly showed **UNVERIFIED**. Two assertions reproduced the missing evidence on websites and records apps. New builds now save the check names and file fingerprints. The final executable reopened the earlier checklist, and a separate retest passed without changing the original report or using a model request. The test also selected all five items, checked the count and progress after each change, then reset the list.
+
+The [recording and reproduction steps](demo.md) cover the local build workflow. The archive is unsigned. The Windows checks were run on one machine, with a separate app profile and installed prerequisites.
+
+## Limits of these results
 
 The source suite cannot establish live model performance. In a separate signed-in trial, one approved Codex request returned no usable patch. The original draft was retained. A later browser check with generation disabled blocked the unavailable model before reservation. A successful live repair and its provider cost remain unverified.
 

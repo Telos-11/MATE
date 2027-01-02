@@ -1,0 +1,64 @@
+{
+  "format": "mate-build-report-v1",
+  "mode": "build",
+  "usage": {
+    "local": 3,
+    "online": 0,
+    "failed": 0,
+    "limit": 3
+  },
+  "participants": [
+    {
+      "model": "qwen2.5-coder:7b",
+      "provider": "ollama",
+      "accepted": 2,
+      "attempts": 2
+    },
+    {
+      "model": "gemma3:4b",
+      "provider": "ollama",
+      "accepted": 1,
+      "attempts": 1
+    }
+  ],
+  "usage_unit": "MATE requests, not provider billing units",
+  "skills_enabled": false,
+  "advisory_score": null,
+  "local_review": false,
+  "source_checks": [
+    "File paths and size",
+    "HTML structure",
+    "JavaScript syntax"
+  ],
+  "public_checks": {},
+  "runtime": {
+    "status": "passed",
+    "checks": [
+      "Rendered without overflow at 1280px",
+      "Rendered without overflow at 390px",
+      "Rendered without overflow at 320px",
+      "No uncaught JavaScript errors observed"
+    ],
+    "issues": [],
+    "widths": [
+      1280,
+      390,
+      320
+    ]
+  },
+  "scope": "Original build only. Rechecks and later versions are separate.",
+  "hash_algorithm": "SHA-256",
+  "files": {
+    "index.html": "b00ff5050de2c784f4e67554f8efdaa41fd0de59a597b42f7f634ec6fa06606e"
+  },
+  "matches_review": true,
+  "verification": {
+    "status": "PASSED",
+    "checks": {
+      "source": "PASSED",
+      "browser": "PASSED"
+    },
+    "missing": [],
+    "reasons": []
+  }
+}

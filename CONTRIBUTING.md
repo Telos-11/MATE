@@ -29,6 +29,26 @@ Run both test directories before merging. The default pytest configuration disco
 
 Report missing prerequisites and skipped tests. Keep live provider checks separate. The account and team trial helpers can send requests through signed-in tools. Use synthetic inputs and an explicit budget for any live trial.
 
+## Build the Windows package
+
+Use a clean Python 3.14 x64 environment with the development dependencies above. From the repository root, choose a new output directory so a previous build cannot contribute files.
+
+```powershell
+$out = Join-Path $PWD "dist\portable"
+if (Test-Path -LiteralPath $out) { throw "Choose an empty destination" }
+.\build.ps1 -Python $python -Destination $out
+Get-ChildItem -LiteralPath $out
+Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $out "MATE.exe")
+```
+
+Distribute the whole folder, including the license and dependency notices. Test a copy in a writable directory with a separate `MATE_CORE_HOME`. Starting the app creates private state. Never package a directory after launching from it with the default settings.
+
+## Useful first contributions
+
+- Run the [two-model example](docs/demo.md) on a different Windows setup. Report a reproducible difference in a specific check, with the model tags, browser and build version.
+- Pick a keyboard workflow such as opening a saved version and returning to the composer. If focus gets lost, add a failing browser case under `qa` that needs no provider account.
+- For a misleading verification result, send a synthetic example with the expected and actual verdicts. Include the corresponding report fields without attaching the whole chat.
+
 ## Review checklist
 
 - Add a regression test for a behavior change. Explain the failure it catches.
