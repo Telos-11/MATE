@@ -846,6 +846,11 @@ class Engine:
             if target in ("app", "build"):
                 evidence = await browsercheck.check_browser(files, target)
                 if review is not None:
-                    review.update(browser=evidence, answer=answer)
+                    review.update(
+                        browser=evidence,
+                        answer=answer,
+                        checks=checks,
+                        file_digests=verification.fingerprints(files),
+                    )
                 answer += "\n\n" + browsercheck.summary(evidence)
             return answer, files

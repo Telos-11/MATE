@@ -229,6 +229,9 @@ async def test_local_html_repairs_keep_artifact_checks(db, tmp_path, provider):
     turn = await run(db, p, hub)
     assert turn["state"] == "done" and turn["used"] == 2
     assert db.artifact(str(p.id))[1] == {"index.html": valid}
+    report = db.build_report(str(p.id))
+    assert report["source_checks"] == ["File paths and size", "HTML structure"]
+    assert report["matches_review"] is True
     assert "Output ONLY complete HTML" in hub.calls[0][1]
     assert "correction" in hub.calls[1][1]
 
@@ -245,6 +248,10 @@ async def test_local_app_team_gets_record_handling_instructions(db, tmp_path):
     hub = Hub(tmp_path, ['{"tasks":["review"]}', "Review notes", page])
     turn = await run(db, plan(mode="app", members=team, limit=3), hub)
     assert turn["state"] == "done"
+    report = db.build_report(turn["id"])
+    assert "Records API references" in report["source_checks"]
+    assert "Record display checks" in report["source_checks"]
+    assert report["matches_review"] is True
     assert "textContent" in hub.calls[1][1]
     assert hub.calls[2][1].rindex("textContent =") > hub.calls[2][1].index(
         "Review notes"
